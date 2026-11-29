@@ -1,0 +1,36 @@
+[project]
+name = "md2word"
+version = "0.1.0"
+description = "把规范 Markdown 生成 Word 文档的命令行工具"
+requires-python = ">=3.11"
+dependencies = [
+    "lxml>=6.2.0",
+    "pillow>=13.0.0",
+    "pymupdf<2",
+    "python-docx>=1.2.0",
+    "pywin32>=312 ; sys_platform == 'win32'",
+    "pyyaml>=6.0.4",
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+md2word = "md2word.cli:app"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+# 让可编辑安装通过 Python 模块读取路径，兼容 Windows 上的 Python 3.11。
+package-dir = { md2word = "md2word" }
+
+[tool.setuptools.packages.find]
+include = ["md2word", "md2word.*"]
+
+[tool.setuptools.package-data]
+md2word = ["filters/*.lua"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

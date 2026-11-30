@@ -1,6 +1,6 @@
 [project]
 name = "md2word"
-version = "0.1.0"
+version = "0.2.0"
 description = "把规范 Markdown 生成 Word 文档的命令行工具"
 requires-python = ">=3.11"
 dependencies = [
@@ -29,6 +29,10 @@ include = ["md2word", "md2word.*"]
 
 [tool.setuptools.package-data]
 md2word = ["filters/*.lua"]
+
+[tool.pytest.ini_options]
+# 允许在 PowerShell 中按中文模板名筛选参数化用例。
+disable_test_id_escaping_and_forfeit_all_rights_to_community_support = true
 
 [dependency-groups]
 dev = [

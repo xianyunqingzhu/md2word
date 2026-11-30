@@ -68,7 +68,7 @@ def _heading_pages(pdf, manuscript, body, clips):
 
 def _section_pages(manuscript, body, headings):
     starts = []
-    rules = [rule for rule in manuscript.profile["sections"] if rule["new_section"]]
+    rules = manuscript.section_rules()
     for index, rule in enumerate(rules, 1):
         first = next((info for info in manuscript.paragraphs if info.section == index and not info.role in
                       {"toc_1", "toc_2", "toc_3"}), None)
@@ -78,7 +78,8 @@ def _section_pages(manuscript, body, headings):
         page = headings.get(first.paragraph._p)
         if page is None and first.text:
             title = _compact(first.text)
-            page = next((i for i, text in enumerate(body) if text.startswith(title)), None)
+            start = (starts[-1][0] + 1) if starts and starts[-1][0] is not None else 0
+            page = next((i for i in range(start, len(body)) if body[i].startswith(title)), None)
         starts.append((page, rule))
     return starts
 
@@ -97,6 +98,8 @@ def _page_numbers(pdf, manuscript, clips, sections):
         report.check("PDF", f"{rule['id']} 节的分页顺序", following > start, True)
         if rule.get("single_page"):
             report.check("PDF", f"{rule['id']} 节的页数", following - start, 1)
+        if rule["page_location"] == "none":
+            continue
         if rule["page_start"] is not None:
             number = rule["page_start"] - 1
         for index in range(start, following):
@@ -147,10 +150,17 @@ def _tables(manuscript, pages):
         neighbour = next((node for node in table._tbl.itersiblings(preceding=direction)
                           if node.tag in (qn("w:p"), qn("w:tbl"))), None)
         caption = info.get(neighbour)
+        english = None
+        if caption and caption.role == "table_caption_en":
+            english = caption
+            caption = info.get(next(neighbour.itersiblings(preceding=True, tag=qn("w:p")), None))
         start = _look_for(pages, _compact(caption.text), cursor) if caption and caption.role == "table_caption" else None
         if start is None:
             manuscript.report.unverified.append(f"{where}的题注未在 PDF 定位，表格跨页情况无法核对。")
             continue
+        if english:
+            found = _look_for(pages, _compact(english.text), start)
+            manuscript.report.check(where, "中英文表题同页", found is not None and found[0] == start[0], True)
         position = start
         row_pages = []
         for row in table.rows:
@@ -233,7 +243,8 @@ def inspect(path, manuscript, entries, *, updated, pages_dir=None):
         if updated:
             sections = _section_pages(manuscript, body, headings)
             labels = _page_numbers(pdf, manuscript, clips, sections)
-            _toc(pdf, manuscript, entries, headings, labels, sections, clips)
+            if manuscript.has_toc:
+                _toc(pdf, manuscript, entries, headings, labels, sections, clips)
             for info in manuscript.body_headings:
                 if manuscript.roles[info.role]["page_break_before"]:
                     page = headings.get(info.paragraph._p)
@@ -241,4 +252,5 @@ def inspect(path, manuscript, entries, *, updated, pages_dir=None):
                                  page is not None and body[page].startswith(_compact(info.text)), True)
         _equation_numbers(manuscript, pdf, clips)
         # PDF 的绘制顺序按单元格保留多行文字。按坐标排序会交错相邻单元格的内容。
-        _tables(manuscript, [_compact(page.get_text(clip=clip)) for page, clip in zip(pdf, clips, strict=True)])
+        if not manuscript.profile["table"]["allow_split"]:
+            _tables(manuscript, [_compact(page.get_text(clip=clip)) for page, clip in zip(pdf, clips, strict=True)])

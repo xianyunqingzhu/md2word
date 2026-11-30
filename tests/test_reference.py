@@ -13,7 +13,13 @@ from typer.testing import CliRunner
 from md2word.cli import app
 
 
-TEMPLATE = Path(__file__).resolve().parents[1] / "templates" / "ecust-thesis"
+TEMPLATE = Path(__file__).resolve().parents[1] / "templates" / "华理毕业论文"
+SOURCE_FILES = {
+    "华理毕业论文": "论文格式模板.docx",
+    "华理开题报告": "附件2：开题报告和文献翻译格式模板.docx",
+    "华理文献翻译": "附件2：开题报告和文献翻译格式模板.docx",
+    "华理学报": "书写模板+-+华理学报版式要求.docx",
+}
 INLINE_CONTEXT = {
     "keywords_label_zh": "keywords",
     "keywords_label_en": "keywords",
@@ -21,6 +27,14 @@ INLINE_CONTEXT = {
     "equation_number": "equation",
     "citation": "body",
     "hyperlink": "body",
+    "abstract_label_zh": "abstract_body",
+    "abstract_label_en": "abstract_body_en",
+    "keywords_content_en": "keywords_en",
+    "heading_3_inline": "heading_3",
+    "intro_label": "introduction",
+    "corresponding_mark": "author_line",
+    "doi_label": "doi_line",
+    "classification_label": "classification_line",
 }
 SOURCE_COUNTERPARTS = {
     "Heading 1": ("一级标题",),
@@ -41,9 +55,15 @@ SOURCE_COUNTERPARTS = {
 }
 
 
+@pytest.fixture(params=[name for name in SOURCE_FILES if (TEMPLATE.parent / name / "profile.yaml").is_file()],
+                ids=lambda name: name)
+def package(request):
+    return TEMPLATE.parent / request.param
+
+
 @pytest.fixture
-def profile():
-    return yaml.safe_load((TEMPLATE / "profile.yaml").read_text(encoding="utf-8"))
+def profile(package):
+    return yaml.safe_load((package / "profile.yaml").read_text(encoding="utf-8"))
 
 
 def _chain(style):
@@ -76,6 +96,8 @@ def _first_line(parts):
         indent = _attributes([part], qn("w:ind"))
         if "firstLineChars" in indent:
             return int(indent["firstLineChars"]) / 100
+        if "hangingChars" in indent:
+            return -int(indent["hangingChars"]) / 100
         if "firstLine" in indent:
             return f'{int(indent["firstLine"]) / 20:g} 磅'
     return 0
@@ -175,18 +197,19 @@ def _check_table(document, profile):
     assert int(value) / 8 == table["header_border_pt"]
 
 
-def test_reference_roles_match_profile(profile, tmp_path):
-    copyfile(TEMPLATE / "profile.yaml", tmp_path / "profile.yaml")
+def test_reference_roles_match_profile(package, profile, tmp_path):
+    copyfile(package / "profile.yaml", tmp_path / "profile.yaml")
     reference = tmp_path / "reference.docx"
     args = ["make-reference", str(tmp_path)]
-    styles_xml = []
+    parts = []
     for _ in range(2):
         result = CliRunner().invoke(app, args)
         assert result.exit_code == 0, result.output
         with ZipFile(reference) as archive:
-            styles_xml.append(archive.read("word/styles.xml"))
-    with ZipFile(TEMPLATE / "reference.docx") as archive:
-        assert styles_xml[0] == styles_xml[1] == archive.read("word/styles.xml")
+            parts.append({name: archive.read(name) for name in archive.namelist()})
+    assert parts[0] == parts[1]
+    with ZipFile(package / "reference.docx") as archive:
+        assert parts[0]["word/styles.xml"] == archive.read("word/styles.xml")
 
     document = Document(reference)
     assert not _differences(_actual_format(document), _expected_format(profile, {}))
@@ -212,12 +235,14 @@ def test_reference_roles_match_profile(profile, tmp_path):
         assert getattr(section, field).cm == pytest.approx(profile["page"][key], abs=0.001)
 
     header = document.styles[profile["roles"]["header"]["style"]].element
-    border, = header.xpath("w:pPr/w:pBdr/w:bottom")
-    expected_border = profile["roles"]["header"]["bottom_border"]
-    assert border.get(qn("w:val")) == expected_border["style"]
-    assert border.get(qn("w:color")) == expected_border["color"]
-    assert int(border.get(qn("w:space"))) == expected_border["space_pt"]
-    assert int(border.get(qn("w:sz"))) / 8 == expected_border["width_pt"]
+    if expected_border := profile["roles"]["header"].get("bottom_border"):
+        border, = header.xpath("w:pPr/w:pBdr/w:bottom")
+        assert border.get(qn("w:val")) == expected_border["style"]
+        assert border.get(qn("w:color")) == expected_border["color"]
+        assert int(border.get(qn("w:space"))) == expected_border["space_pt"]
+        assert int(border.get(qn("w:sz"))) / 8 == expected_border["width_pt"]
+    if "columns" in profile["page"]:
+        assert section._sectPr.xpath("w:cols/@w:num") == [str(profile["page"]["columns"])]
     _check_table(document, profile)
 
     with ZipFile(reference) as archive:
@@ -229,25 +254,39 @@ def test_reference_roles_match_profile(profile, tmp_path):
             assert not root.xpath("//w:rFonts/@*[contains(., ';')]", namespaces=ns)
 
 
-def test_report_school_template_style_differences(profile, capsys):
-    document = Document(TEMPLATE / "source" / "论文格式模板.docx")
+def source_differences(package, profile):
+    document = Document(package / "source" / SOURCE_FILES[package.name])
     school = {style.name: style for style in document.styles}
+    counterparts = SOURCE_COUNTERPARTS if package == TEMPLATE else {
+        "Heading 2": ("标题2",), "Heading 3": ("标题3",), "Table": ("Normal Table",),
+        "学生信息": ("班级",), "原文作者信息": ("班级",),
+    }
+    for key, role in profile["roles"].items():
+        expected = _expected_format(profile, role, profile["roles"].get(INLINE_CONTEXT.get(key)))
+        for name in (role["style"], *role.get("aliases", ())):
+            candidates = [source for source in (name, *counterparts.get(name, ())) if source in school]
+            if not candidates:
+                yield key, name, None, {}
+            for source in candidates:
+                style = school[source]
+                context = school["Normal"] if style.type == WD_STYLE_TYPE.CHARACTER else None
+                actual = _actual_format(document, style, context)
+                if role.get("type") == "character" and style.type != WD_STYLE_TYPE.CHARACTER:
+                    actual = {field: actual[field] for field in (
+                        "font_east_asia", "font_latin", "font_hansi", "size_pt", "bold",
+                        "character_spacing_pt", "color", "underline", "vertical_align",
+                    )}
+                yield key, name, source, _differences(actual, expected)
+
+
+def test_report_school_template_style_differences(package, profile, capsys):
+    readme = (package / "README.md").read_text(encoding="utf-8")
     with capsys.disabled():
-        print("\n学校模板 → profile（沿样式继承，不计示例文字上的直接格式）")
-        for key, role in profile["roles"].items():
-            expected = _expected_format(profile, role, profile["roles"].get(INLINE_CONTEXT.get(key)))
-            for name in (role["style"], *role.get("aliases", ())):
-                candidates = [source for source in (name, *SOURCE_COUNTERPARTS.get(name, ())) if source in school]
-                if not candidates:
-                    print(f"{name}：无同名或对应样式")
-                for source in candidates:
-                    style = school[source]
-                    context = school["Normal"] if style.type == WD_STYLE_TYPE.CHARACTER else None
-                    actual = _actual_format(document, style, context)
-                    if role.get("type") == "character" and style.type != WD_STYLE_TYPE.CHARACTER:
-                        actual = {field: actual[field] for field in (
-                            "font_east_asia", "font_latin", "font_hansi", "size_pt", "bold",
-                            "character_spacing_pt", "color", "underline", "vertical_align",
-                        )}
-                    changes = _differences(actual, expected)
-                    print(f"{source} → {name}：{changes or '核对字段相同'}")
+        print(f"\n{package.name} 学校模板 → profile（按样式继承）")
+        for _, name, source, changes in source_differences(package, profile):
+            if source is None:
+                print(f"{name}：无同名或对应样式")
+                continue
+            print(f"{source} → {name}：{changes or '核对字段相同'}")
+            if changes and package != TEMPLATE:
+                assert f"| `{source}` → `{name}` |" in readme

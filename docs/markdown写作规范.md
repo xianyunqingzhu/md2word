@@ -17,7 +17,7 @@
 
 ```yaml
 # meta.yaml
-template: ecust-thesis        # 模板包名
+template: 华理毕业论文        # 模板包名
 title: 基于深度学习的锂电池寿命预测研究   # 用于页眉
 title-en: Research on ...
 author: 张三
@@ -94,6 +94,16 @@ lithium battery, life prediction, deep learning
 - 表格一律用管道表，第一行为表头。三线表样式由工具处理。
 - 备注可选，写在表下方的 `table-note` 块里。
 
+### 双语题注
+
+要求双语题注的包，在图或表的标签后加 `en="English caption"`。只写名称，图表编号由工具生成。
+
+```markdown
+![中文图名](img/a.png){#fig:a en="English figure caption"}
+
+: 中文表名 {#tbl:x en="English table caption"}
+```
+
 ## 7. 公式
 
 ```markdown
@@ -127,3 +137,15 @@ $$ {#eq:decay}
 ## 9. 写完自查
 
 运行 `md2word build <文稿目录>`，打开 `build/检查报告.md`。"内容问题"一栏需要你修 Markdown，"工具问题"一栏交给维护工具的人。
+
+### 多篇译文
+
+每篇译文用一个按两位序号命名的 Markdown 文件。在文件最开头写以下字段，`source` 值对应 `refs.bib` 中的文献 key，摘录出处由工具生成。
+
+```yaml
+---
+title: 译文题名
+author-info: 原文作者及单位
+source: example2026
+---
+```

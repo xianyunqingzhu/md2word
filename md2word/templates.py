@@ -5,6 +5,8 @@ import yaml
 
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
+DIVISIONS = {"abstract_zh": "abstract", "abstract_en": "abstract-en",
+             "keywords_zh": "keywords", "keywords_en": "keywords-en"}
 
 
 def read_mapping(path: Path) -> dict:
@@ -19,7 +21,7 @@ def read_mapping(path: Path) -> dict:
 
 def template_path(name: object) -> Path:
     if not isinstance(name, str) or not name or Path(name).name != name or name in (".", ".."):
-        raise ValueError("请填写模板包名，例如 ecust-thesis。")
+        raise ValueError("请填写模板包名，例如 华理毕业论文。")
     folder = TEMPLATES_DIR / name
     if not (folder / "profile.yaml").is_file():
         raise FileNotFoundError(f"找不到模板包 {name}。可用模板见 md2word templates。")
@@ -49,3 +51,33 @@ def available_packages() -> Iterator[tuple[str, str]]:
         description = profile.get("description")
         description = description.strip() if isinstance(description, str) else ""
         yield folder.name, description or "暂无说明"
+
+
+def matter_blocks(profile):
+    sections = {rule["id"]: rule for rule in profile["sections"]}
+    if "front_matter" in profile or "back_matter" in profile:
+        items = [*profile.get("front_matter", ()), *profile.get("back_matter", ())]
+        if all((item if isinstance(item, str) else item["id"]) != "body" for item in items):
+            items.insert(len(profile.get("front_matter", ())), "body")
+    else:
+        items = list(sections)
+    for item in items:
+        block = {"id": item} if isinstance(item, str) else item
+        yield {**sections.get(block["id"], {}), **block}
+
+
+def section_rules(profile, subdocuments=0):
+    for block in matter_blocks(profile):
+        if block.get("new_section"):
+            if block["id"] == "body" and profile.get("subdocuments"):
+                for index in range(subdocuments):
+                    yield {**block, "part": index, "page_start": None if index else block["page_start"],
+                           "title_role": profile["subdocuments"]["title_role"]}
+            else:
+                yield block
+
+
+def division_role(profile, name):
+    return next((block["role"] for block in matter_blocks(profile)
+                 if block["id"] == name and "role" in block),
+                "abstract_body" if name.startswith("abstract") else "keywords")

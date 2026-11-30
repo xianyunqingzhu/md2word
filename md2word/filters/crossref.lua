@@ -47,22 +47,58 @@ end
 
 function Pandoc(doc)
     local function setting(key) return read_setting(doc.meta, key) end
+    local function option(key)
+        local value = doc.meta["md2word." .. key]
+        return value and pandoc.utils.stringify(value)
+    end
     local function numbering(key) return setting("numbering." .. key) end
     local separator = numbering("label_separator")
+    local by_chapter = option("numbering.scope") ~= "document"
     local description = {chapter = 0, section = 0, subsection = 0}
     local counts = {figure = 0, table = 0, equation = 0}
     local targets, errors, images, references = {}, {}, {}, {}
     local labels, anchors, by_marker = {}, {}, {}
     local division_styles = {
         abstract = setting("style.abstract"),
-        ["abstract-en"] = setting("style.abstract"),
+        ["abstract-en"] = option("style.abstract_en") or setting("style.abstract"),
         keywords = setting("style.keywords"),
-        ["keywords-en"] = setting("style.keywords"),
+        ["keywords-en"] = option("style.keywords_en") or setting("style.keywords"),
         ["table-note"] = setting("style.table_note"),
     }
     local equation_style = setting("style.equation")
     local citation_style = setting("style.citation")
     local acknowledgment = setting("acknowledgments")
+    local bibliography_title = option("bibliography_title")
+    local unnumbered_title = option("numbering.unnumbered_heading")
+    local unnumbered_role = option("numbering.unnumbered_role")
+    -- 让 citeproc 按实际排出的段落顺序分配文献编号。
+    local matter_order = option("matter_order")
+    doc.meta["md2word.matter_order"] = nil
+    local groups = {body = pandoc.List(), acknowledgments = pandoc.List()}
+    local current = "body"
+    for _, block in ipairs(doc.blocks) do
+        local key
+        if block.t == "Div" then
+            for _, class in ipairs(block.classes) do
+                if class ~= "table-note" and division_styles[class] then key = class; break end
+            end
+        elseif block.t == "Header" and block.level == 1 then
+            current = block.classes:includes("unnumbered") and pandoc.utils.stringify(block.content) == acknowledgment
+                and "acknowledgments" or "body"
+        end
+        key = key or current
+        groups[key] = groups[key] or pandoc.List()
+        groups[key]:insert(block)
+    end
+    doc.blocks = pandoc.List()
+    for key in matter_order:gmatch("[^,]+") do
+        doc.blocks:extend(groups[key] or {})
+    end
+    if bibliography_title then
+        doc.blocks:insert(pandoc.Header(1, {pandoc.Str(bibliography_title)},
+                                        pandoc.Attr("", {"md2word-bibliography"})))
+        doc.blocks:insert(pandoc.Div({}, pandoc.Attr("refs")))
+    end
 
     local function report(kind, label, chapter)
         errors[#errors + 1] = {kind = kind, label = label, chapter = tostring(chapter)}
@@ -102,21 +138,25 @@ function Pandoc(doc)
     local function header(block)
         local level = block.level
         local title = pandoc.utils.stringify(block.content)
-        local unnumbered = block.classes:includes("unnumbered")
+        local unnumbered = block.classes:includes("unnumbered") or (level == 1 and title == unnumbered_title)
         local role = level <= #levels and ("heading_" .. level) or ""
-        if unnumbered and level == 1 and title == acknowledgment then
+        if block.classes:includes("md2word-bibliography") then
+            role = "bibliography_title"
+        elseif level == 1 and title == unnumbered_title and unnumbered_role then
+            role = unnumbered_role
+        elseif unnumbered and level == 1 and title == acknowledgment then
             role = "acknowledgments_title"
         end
         local number = ""
         if not unnumbered and level <= #levels then
             description[levels[level]] = description[levels[level]] + 1
             for i = level + 1, #levels do description[levels[i]] = 0 end
-            if level == 1 then counts = {figure = 0, table = 0, equation = 0} end
+            if level == 1 and by_chapter then counts = {figure = 0, table = 0, equation = 0} end
             number = render(numbering("heading_" .. level), description)
             prefix_text(block.content, number, separator)
         end
         block.identifier = target("heading", block.identifier, number, role)
-        if role == "acknowledgments_title" then
+        if role == "acknowledgments_title" and not bibliography_title then
             -- citeproc 把参考文献写在致谢之前。
             return {pandoc.Div({}, pandoc.Attr("refs")), block}
         end
@@ -137,6 +177,25 @@ function Pandoc(doc)
         prefix_text(caption_blocks[1].content, number, separator)
         block.caption.long = caption_blocks
         local marker = target(kind, label, number)
+        local english = block.attributes.en
+        block.attributes.en = nil
+        if kind == "figure" then
+            block = block:walk {Image = function(image)
+                english = english or image.attributes.en
+                image.attributes.en = nil
+                return image
+            end}
+        end
+        if option("caption." .. kind .. "_en") then
+            local record = by_marker[marker]
+            record.caption_number_en = render(setting("caption." .. kind .. "_en"),
+                                              {chapter = description.chapter, n = counts[kind]})
+            if english and english:match("%S") then
+                record.caption_en = record.caption_number_en .. separator .. english:match("^%s*(.-)%s*$")
+            else
+                report("missing_english_caption", label ~= "" and label or number, description.chapter)
+            end
+        end
         -- 早期 Pandoc 3.x 的 DOCX writer 不会把图的标识直接写成书签。
         block.identifier = ""
         return pandoc.Div({block}, pandoc.Attr(marker)), false
@@ -165,6 +224,10 @@ function Pandoc(doc)
         Table = function(block) return caption(block, "table", "tbl") end,
         Para = formula,
         Div = function(block)
+            if block.identifier:match("^md2word_part_%d+$") then
+                description = {chapter = 0, section = 0, subsection = 0}
+                if by_chapter then counts = {figure = 0, table = 0, equation = 0} end
+            end
             for _, class in ipairs(block.classes) do
                 local style = division_styles[class]
                 if style then
@@ -241,6 +304,9 @@ function Pandoc(doc)
         Header = function(block)
             local record = by_marker[block.identifier]
             if record then chapter = tonumber(record.chapter) end
+        end,
+        Div = function(block)
+            if block.identifier:match("^md2word_part_%d+$") then chapter = 0 end
         end,
         Cite = reference,
         Image = function(image)

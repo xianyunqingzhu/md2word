@@ -19,7 +19,7 @@ from PIL import Image
 
 from .bibliography import render_bibliography
 from .manuscript import HEADING_NUMBER
-from .pandoc import run_pandoc
+from .pandoc import plain_text as _text, run_pandoc
 from .revisions import accepted_docx
 
 _Node = dict[str, Any]
@@ -65,26 +65,6 @@ class _Chapter:
 
 def _node(kind: str, content: Any) -> _Node:
     return {"t": kind, "c": content}
-
-
-def _text(value: Any) -> str:
-    if isinstance(value, list):
-        return "".join(_text(item) for item in value)
-    if not isinstance(value, dict):
-        return ""
-    kind = value["t"]
-    if kind in {"Space", "SoftBreak", "LineBreak"}:
-        return " "
-    content = value.get("c")
-    if kind == "Str":
-        return content
-    if kind in {"Math", "Code"}:
-        return content[1]
-    if kind in {"Image", "Link", "Span", "Cite"}:
-        return _text(content[1])
-    if kind == "Note":
-        return ""
-    return _text(content)
 
 
 def _walk(value: Any, kind: str):
@@ -285,7 +265,7 @@ def _split(ast: dict, properties: dict[str, str], fallback_title: str):
     meta = {
         "title": title or fallback_title,
         "author": _meta_text(metadata, "author") or properties.get("author", ""),
-        "template": "ecust-thesis",
+        "template": "华理毕业论文",
     }
     if title_en := _meta_text(metadata, "title-en"):
         meta["title-en"] = title_en

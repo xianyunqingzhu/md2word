@@ -8,7 +8,10 @@ from docx.text.paragraph import Paragraph
 from ..fields import fields
 from ..ooxml import element
 from ..postprocess.equations import number_space_pt
+from ..postprocess.structure import header_text, meta_lines
+from ..templates import division_role, matter_blocks, section_rules
 from .formatting import Formatting, _attributes
+from .lint import chapter_issues
 from .report import Problem
 
 
@@ -45,6 +48,9 @@ class Manuscript:
             for name in (role["style"], *role.get("aliases", ()))
         }
         self.targets = {entry["bookmark"]: entry for entry in (manifest or {}).get("labels", {}).values()}
+        self.parts = (manifest or {}).get("subdocuments")
+        self.blocks = list(matter_blocks(profile))
+        self.has_toc = any(b["id"] == "toc" for b in self.blocks)
         self.paragraphs = self._paragraphs()
 
     def _paragraphs(self):
@@ -93,8 +99,12 @@ class Manuscript:
         for entry in reversed(at_content.values()):
             kind = entry["type"]
             if kind == "figure":
+                if entry.get("caption_en") and Paragraph(node, self.document._body).text.strip() == entry["caption_en"]:
+                    return "figure_caption_en"
                 return "figure" if node.xpath(".//w:drawing") else "figure_caption"
             if kind == "table":
+                if entry.get("caption_en") and Paragraph(node, self.document._body).text.strip() == entry["caption_en"]:
+                    return "table_caption_en"
                 return "table_caption"
             if kind == "equation":
                 return "equation"
@@ -115,6 +125,7 @@ class Manuscript:
             row._tr: i < len(table.rows) - 1 and not self.profile["table"]["allow_split"]
             for table in self.document.tables for i, row in enumerate(table.rows)
         }
+        seen = {item.paragraph._p: item for item in self.paragraphs}
         for info in self.paragraphs:
             role = info.role
             node = info.paragraph._p
@@ -126,9 +137,21 @@ class Manuscript:
                 row = next(node.iterancestors(qn("w:tr")), None)
                 if row in table_rows:
                     expected = {**expected, "keep_with_next": table_rows[row]}
+            if role in ("figure_caption", "table_caption", "figure_caption_en", "table_caption_en"):
+                kind = role.split("_", 1)[0]
+                above = self.profile[kind]["caption_position"] == "above"
+                following = seen.get(next(node.itersiblings(tag=qn("w:p")), None))
+                same_page = above or (following is not None and following.role == role + "_en")
+                expected = {**expected, "keep_with_next": same_page}
             self.paragraph(info, expected)
             if role == "equation":
                 self.equation(info)
+            if expected.get("run_in") and (sep := expected["run_in_separator"]) in info.text:
+                title = info.text.partition(sep)[0]
+                role_name = self.roles[expected["run_in_role"]]["style"].casefold()
+                styled = "".join(run.text for run in info.paragraph.runs
+                                 if (self.format.run_style(run._r) or "").casefold() == role_name)
+                self.report.check(info.where, "行内标题样式", styled, title)
 
     def paragraph(self, info, role):
         node = info.paragraph._p
@@ -189,7 +212,8 @@ class Manuscript:
         expected = dict(role)
         expected["font_hansi"] = role.get("font_latin")
         # 正文的直接加粗可来自 Markdown 的强调，段落样式的粗细仍单独检查。
-        if info.role in ("body", "abstract_body") and role is self.roles[info.role] and text != "样式":
+        if ((info.role in ("body", "abstract_body", "abstract_body_en") or role.get("run_in"))
+                and role is self.roles[info.role] and text != "样式"):
             expected.pop("bold", None)
         for key, label in RUN_FIELDS.items():
             if expected.get(key) is not None:
@@ -215,8 +239,16 @@ class Manuscript:
                          for run in p.iter(qn("w:r")))
             self.report.check(info.where, "公式编号样式", styled, True)
 
-    def sections(self, updated, title):
-        rules = [rule for rule in self.profile["sections"] if rule["new_section"]]
+    def section_rules(self):
+        count = 0
+        if settings := self.profile.get("subdocuments"):
+            count = len(self.parts) if self.parts is not None else sum(
+                info.role == settings["title_role"] for info in self.paragraphs
+            )
+        return list(section_rules(self.profile, count))
+
+    def sections(self, updated, metadata):
+        rules = self.section_rules()
         sections = self.document.sections
         check = self.report.check
         check("全文", "分节数量", len(sections), len(rules))
@@ -230,19 +262,46 @@ class Manuscript:
                 value = getattr(section, attr)
                 check(where, f"{label}（厘米）", round(value.cm, 3) if value is not None else None,
                       self.profile["page"][key], 0.02)
+            if "columns" in self.profile["page"]:
+                columns = int(_attributes(section._sectPr, "cols").get("num", 1))
+                check(where, "栏数", columns, self.profile["page"]["columns"])
             style = WD_SECTION_START.NEW_PAGE if rule["new_page"] else WD_SECTION_START.CONTINUOUS
             check(where, "分节符类型", section.start_type.name, style.name)
             check(where, "首页页眉页脚不同", section.different_first_page_header_footer, False)
             numbering = _attributes(section._sectPr, "pgNumType")
             check(where, "页码格式", numbering.get("fmt", "decimal"), rule["page_format"])
             check(where, "页码起始值", int(numbering["start"]) if "start" in numbering else None, rule["page_start"])
+            first = next((item for item in self.paragraphs if item.section == i), None)
             if role := rule.get("title_role"):
-                first = next((item for item in self.paragraphs if item.section == i), None)
                 check(where, "首段标题", first.role if first else None, role)
+            values = metadata
+            if "part" in rule and first:
+                part = self.parts[rule["part"]] if self.parts is not None else {"title": first.text}
+                values = {**metadata, "title": part["title"]}
+                check(where, "译文题名", first.text, part["title"])
+                self._translation_section(i, part)
             for name, part in (("header", section.header), ("footer", section.footer)):
-                self._page_story(i, name, part, rule, title, updated)
+                self._page_story(i, name, part, rule, values, updated)
 
-    def _page_story(self, index, name, part, rule, title, updated):
+    def _translation_section(self, index, part):
+        settings = self.profile["subdocuments"]
+        paragraphs = [info for info in self.paragraphs if info.section == index]
+        where = f"第 {index} 篇译文"
+        check = self.report.check
+        authors = [info.text for info in paragraphs if info.role == settings["author_role"]]
+        sources = [info.text for info in paragraphs if info.role == settings["source_role"]]
+        if "author-info" in part:
+            check(where, "原文作者信息", authors, [part["author-info"]] if part["author-info"] else [])
+        prefix = self.roles[settings["source_role"]]["text"]
+        check(where, "出处行数量", len(sources), 1)
+        if sources:
+            check(where, "出处标签", sources[0].startswith(prefix), True)
+            if "source" in part:
+                check(where, "译文著录出处", sources[0], prefix + part["source"])
+            if not self.parts and sources[0] == prefix:
+                self.report.content.append(Problem(where, "译文缺少出处", "空白", "填写译文 source"))
+
+    def _page_story(self, index, name, part, rule, metadata, updated):
         label = "页眉" if name == "header" else "页脚"
         where = f"第 {index} 节{label}"
         check = self.report.check
@@ -253,12 +312,11 @@ class Manuscript:
         codes = [code for _, code in fields(part._element)]
         anchors_page = rule["page_location"].startswith(name)
         check(where, "PAGE 域数量", sum(code.split()[:1] == ["PAGE"] for code in codes), int(anchors_page))
-        actual = "\n".join(p.text for p in part.paragraphs).strip()
+        actual = "\n".join(p.text for p in part.paragraphs).strip(" \r\n")
         if name == "header":
-            expected = title if rule["header_left"] == "meta.title" else rule["header_left"]
+            expected = header_text(rule, metadata)
             text, _, _ = actual.partition("\t") if anchors_page else (actual, "", "")
-            if expected:
-                check(where, "页眉左端题目", text, expected)
+            check(where, "页眉左端题目", text, expected)
             if anchors_page:
                 check(where, "页码前右制表符", any(p._p.xpath("w:r/w:tab") for p in part.paragraphs), True)
         elif not anchors_page:
@@ -274,7 +332,9 @@ class Manuscript:
         data = list(fields(self.document._element.body))
         toc_codes = [code for _, code in data if code.split()[:1] == ["TOC"]]
         check = self.report.check
-        check("目录", "目录域数量", len(toc_codes), 1)
+        check("目录", "目录域数量", len(toc_codes), int(self.has_toc))
+        if not self.has_toc:
+            return []
         levels = self.profile["toc"]["outline_levels"]
         if toc_codes:
             check("目录", "目录域级别范围", f'\\o "{min(levels)}-{max(levels)}"' in toc_codes[0], True)
@@ -290,8 +350,20 @@ class Manuscript:
 
     def content(self, *, source_checked):
         rules = self.profile["abstract"]
-        abstract = [info for info in self.paragraphs if info.role == "abstract_body" and info.section == 1]
-        if abstract:
+        if source_checked is False and (required := self.profile.get("required_chapters")):
+            separator = self.profile["numbering"]["label_separator"]
+            chapter_roles = {"heading_1"}
+            if self.profile["bibliography"].get("numbered"):
+                chapter_roles.add("bibliography_title")
+            titles = [info.text.partition(separator)[2] for info in self.paragraphs if info.role in chapter_roles
+                      and info.text.partition(separator)[0].isdigit()]
+            for kind, title in chapter_issues(required, titles):
+                self.report.content.append(Problem("正文", kind, title, "、".join(required)))
+        if not rules.get("check_content", True):
+            return
+        abstract = [info for info in self.paragraphs if info.role == division_role(self.profile, "abstract_zh")
+                    and info.section == 1]
+        if abstract and "zh_max_chars" in rules:
             count = len(re.findall(r"[\u3400-\u9fff]|[A-Za-z0-9]+", " ".join(info.text for info in abstract)))
             if count > rules["zh_max_chars"]:
                 self.report.content.append(Problem(abstract[0].where, "摘要字数超限", f"{count} 字",
@@ -299,8 +371,8 @@ class Manuscript:
         if source_checked:
             return
         for info in self.paragraphs:
-            if info.role == "keywords":
-                language = "en" if info.section == 2 else "zh"
+            if info.role in (division_role(self.profile, "keywords_zh"), division_role(self.profile, "keywords_en")):
+                language = "en" if info.role == "keywords_en" or info.section == 2 else "zh"
                 label = self.roles[f"keywords_label_{language}"]["text"]
                 separator = rules[f"keywords_{language}_separator"].strip()
                 words = info.text.removeprefix(label).split(separator)
@@ -308,3 +380,29 @@ class Manuscript:
                 if not rules["keywords_min"] <= count <= rules["keywords_max"]:
                     self.report.content.append(Problem(info.where, "关键词数量不符", count,
                                                        f"{rules['keywords_min']}–{rules['keywords_max']} 个"))
+
+    def matter(self, metadata):
+        previous = -1
+        check = self.report.check
+        for block in self.blocks:
+            role = block.get("title_role") or block.get("role")
+            if role is None or block["id"] == "body":
+                continue
+            matches = [(index, info) for index, info in enumerate(self.paragraphs) if info.role == role]
+            if not matches:
+                if ("text" in block or "runs" in block) and metadata is not None:
+                    expected = "".join(text for text, _ in meta_lines(block, metadata)).strip()
+                    if expected:
+                        check("全文", "文前或文后块", None, expected)
+                continue
+            index, info = matches[0]
+            check(info.where, "文前与文后块顺序", index > previous, True)
+            previous = index
+            if metadata is not None and ("text" in block or "runs" in block):
+                expected = "".join(text for text, _ in meta_lines(block, metadata)).strip()
+                check(info.where, "字段内容", info.text, expected)
+            if marker := block.get("superscript_marker"):
+                expected = self.roles[block["marker_role"]]["style"].casefold()
+                for run in info.paragraph.runs:
+                    if marker in run.text:
+                        check(info.where, "通讯作者标记样式", (self.format.run_style(run._r) or "").casefold(), expected)

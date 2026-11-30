@@ -26,7 +26,7 @@ def test_help_lists_commands(tmp_path):
 
 def test_templates_lists_only_ready_packages(tmp_path, monkeypatch):
     monkeypatch.setattr(template_packages, "TEMPLATES_DIR", tmp_path)
-    ready = tmp_path / "ready-template"
+    ready = tmp_path / "华理毕业论文"
     incomplete = tmp_path / "missing-reference"
     (tmp_path / "样例").mkdir()
     for folder in (ready, incomplete):
@@ -40,16 +40,16 @@ def test_templates_lists_only_ready_packages(tmp_path, monkeypatch):
     result = CliRunner().invoke(app, ["templates"])
 
     assert result.exit_code == 0, result.output
-    assert result.output.strip() == "ready-template  用于测试的模板"
+    assert result.output.strip() == "华理毕业论文  用于测试的模板"
 
 
-@pytest.mark.parametrize("existing_directory", [False, True])
+@pytest.mark.parametrize("existing_directory", [False, True], ids=["华理毕业论文-新目录", "华理毕业论文-空目录"])
 def test_new_writes_manuscript_without_overwriting(tmp_path, existing_directory):
     output = tmp_path / "实验文稿"
     if existing_directory:
         output.mkdir()
     runner = CliRunner()
-    command = ["new", str(output), "--template", "ecust-thesis"]
+    command = ["new", str(output), "--template", "华理毕业论文"]
 
     result = runner.invoke(app, command)
 
@@ -58,7 +58,7 @@ def test_new_writes_manuscript_without_overwriting(tmp_path, existing_directory)
         "meta.yaml", "00-摘要.md", "01-绪论.md", "99-致谢.md", "refs.bib", "img",
     }
     assert yaml.safe_load((output / "meta.yaml").read_text(encoding="utf-8")) == {
-        "template": "ecust-thesis", "title": "", "title-en": "", "author": "",
+        "template": "华理毕业论文", "title": "", "title-en": "", "author": "",
     }
     assert (output / "refs.bib").read_bytes() == b""
     assert list((output / "img").iterdir()) == []

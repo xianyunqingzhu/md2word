@@ -4,6 +4,26 @@ import subprocess
 from pathlib import Path
 
 
+def plain_text(value):
+    if isinstance(value, list):
+        return "".join(plain_text(item) for item in value)
+    if not isinstance(value, dict):
+        return ""
+    kind = value["t"]
+    if kind in {"Space", "SoftBreak", "LineBreak"}:
+        return " "
+    content = value.get("c")
+    if kind == "Str":
+        return content
+    if kind in {"Math", "Code"}:
+        return content[1]
+    if kind in {"Image", "Link", "Span", "Cite"}:
+        return plain_text(content[1])
+    if kind == "Note":
+        return ""
+    return plain_text(content)
+
+
 def run_pandoc(*args: str | Path, cwd: Path | None = None, source: str | None = None) -> str:
     executable = shutil.which("pandoc")
     # winget 安装到用户目录后，已经启动的终端可能还没读到新的 PATH。

@@ -200,7 +200,7 @@ def test_docx_roundtrip_reconstructs_manuscript(revised_demo, tmp_path):
     ]
     meta = yaml.safe_load((output / "meta.yaml").read_text(encoding="utf-8"))
     assert meta["title"] == "锂电池衰减的分段寿命估计"
-    assert meta["template"] == "ecust-thesis"
+    assert meta["template"] == "华理毕业论文"
     first = (output / "01-绪论.md").read_text(encoding="utf-8")
     assert "这句来自已接受的修订" in first
     assert "这句已经删除" not in first
@@ -349,7 +349,7 @@ def test_unstyled_formulas_use_the_number_in_their_own_chapter(tmp_path):
 
 def test_indented_formula_keeps_number_and_reference(tmp_path):
     source = tmp_path / "缩进公式.docx"
-    reference = FIXTURES.parents[1] / "templates" / "ecust-thesis" / "reference.docx"
+    reference = FIXTURES.parents[1] / "templates" / "华理毕业论文" / "reference.docx"
     run_pandoc(
         "-f", "markdown", "--reference-doc", reference, "-o", source,
         source="# 绪论\n\n> 保留这段引语。\n\n见式（1-1）。\n\n$x=2$ （1-1）\n",

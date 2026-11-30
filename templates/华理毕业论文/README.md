@@ -1,13 +1,13 @@
 # 华东理工大学本科毕业论文模板包
 
-本包适用《华东理工大学本科生毕业论文格式规范》的第一部分「总体要求」和第三部分「论文」。缺少细节时参考学校论文模板的实际样式和示例。参考文献按 GB/T 7714-2015 顺序编码制著录。[学校模板转换件](source/论文格式模板.docx)。学校规范和国标原文的获取方式见[仓库说明](../../README.md#模板包)。
+本包适用《华东理工大学本科生毕业论文格式规范》的第一部分「总体要求」和第三部分「论文」。缺少细节时参考学校论文模板的实际样式和示例。参考文献按 GB/T 7714-2015 顺序编码制著录。 [学校模板转换件](source/论文格式模板.docx)
 
 ## 使用
 
 在项目根目录运行命令。从 [profile.yaml](profile.yaml) 生成 [reference.docx](reference.docx)，修改配置后可重新生成。
 
 ```powershell
-uv run md2word make-reference templates/ecust-thesis
+uv run md2word make-reference templates/华理毕业论文
 uv run pytest tests/test_reference.py
 ```
 

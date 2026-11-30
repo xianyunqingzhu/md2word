@@ -123,18 +123,31 @@ def _numbers_in_order(manuscript, bib_count):
 def numbering(manuscript, manifest):
     numbers = manuscript.profile["numbering"]
     separator = numbers["label_separator"]
-    # 各类图表公式在本章独立计数。
+    by_chapter = numbers.get("scope", "chapter") == "chapter"
+    primary = {"heading_1"}
+    if manuscript.profile["bibliography"].get("numbered"):
+        primary.add("bibliography_title")
+    chapter_number = re.escape(numbers["heading"][0]).replace(r"\{chapter\}", r"\d+")
     counts = {"figure": 0, "table": 0, "equation": 0}
-    bib, chapter = [], 0
+    bib, chapter, chapters, section = [], 0, 0, 1
     total = dict.fromkeys(counts, 0)
     check = manuscript.report.check
     prefix = manuscript.profile["bibliography"]["entry_prefix"]
     entry_pattern = re.compile("^" + re.escape(prefix).replace(re.escape("{n}"), r"(\d+)"))
-    for info in manuscript.paragraphs:
+    bilingual = manuscript.profile.get("caption", {}).get("bilingual")
+    captions = {(entry["type"], entry["number"]): entry for entry in manuscript.targets.values()
+                if "caption_en" in entry}
+    for index, info in enumerate(manuscript.paragraphs):
         role, text = info.role, info.text
-        if role == "heading_1" and text and text.split(separator, 1)[0].isdigit():
+        if manuscript.profile.get("subdocuments") and info.section != section:
+            section, chapter = info.section, 0
+            if by_chapter:
+                counts = dict.fromkeys(counts, 0)
+        if role in primary and re.fullmatch(chapter_number, text.split(separator, 1)[0]):
             chapter += 1
-            counts = dict.fromkeys(counts, 0)
+            chapters += 1
+            if by_chapter:
+                counts = dict.fromkeys(counts, 0)
         if role == "bibliography_entry":
             match = entry_pattern.match(text)
             bib.append(int(match[1]) if match else None)
@@ -148,10 +161,21 @@ def numbering(manuscript, manifest):
             counts[kind] += 1
             expected = numbers[kind].format(chapter=chapter, n=counts[kind])
             actual = text if kind == "equation" else text.split(separator, 1)[0]
-            check(info.where, "按章连续编号", actual, expected)
+            check(info.where, "按章连续编号" if by_chapter else "全文连续编号", actual, expected)
+            if bilingual and kind in ("figure", "table"):
+                target = captions.get((kind, actual))
+                following = manuscript.paragraphs[index + 1:index + 2]
+                english = following[0] if following and following[0].role == role + "_en" else None
+                if target and target["caption_en"] is not None:
+                    check(info.where, "中文下一行为英文题注", english.text if english else None, target["caption_en"])
+                if english:
+                    number = manuscript.profile["caption"][f"{kind}_en"].format(chapter=chapter, n=counts[kind])
+                    check(english.where, "英文题注编号", english.text.startswith(number + separator), True)
+                elif not manifest:
+                    manuscript.report.content.append(Problem(info.where, "缺少英文题注", actual, "添加 en 属性"))
     check("参考文献", "首次引用顺序", _numbers_in_order(manuscript, len(bib)), bib)
     manuscript.report.statistics.update({
-        "章节数": chapter, "图片数": len(manuscript.document.inline_shapes),
+        "章节数": chapters, "图片数": len(manuscript.document.inline_shapes),
         "表格数": len(manuscript.document.tables), "公式数": total["equation"], "参考文献数": len(bib),
     })
     if manifest is None:
@@ -179,6 +203,8 @@ def numbering(manuscript, manifest):
 def image_dpi(manuscript):
     document = manuscript.document
     threshold = manuscript.profile["figure"]["min_dpi"]
+    if threshold is None:
+        return
     for i, inline in enumerate(document._element.body.xpath(".//wp:inline[a:graphic//pic:pic]"), 1):
         path = inline.xpath(".//a:blip/@r:embed")
         if not path:

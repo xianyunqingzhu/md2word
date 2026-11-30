@@ -1,14 +1,17 @@
 import json
 import re
 import subprocess
+from hashlib import sha256
 from pathlib import Path
 from shutil import copytree, ignore_patterns
+from zipfile import ZipFile
 
 import pytest
 import yaml
 from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Twips
+from lxml import etree
 from PIL import Image
 from typer.testing import CliRunner
 
@@ -19,7 +22,7 @@ from md2word.ooxml import add, element
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
-PROFILE_PATH = FIXTURES.parents[1] / "templates" / "ecust-thesis" / "profile.yaml"
+PROFILE_PATH = FIXTURES.parents[1] / "templates" / "华理毕业论文" / "profile.yaml"
 OUTPUTS = {"_stage1.docx", "_stage2.docx", "crossref.json", "检查报告.md", "pages"}
 
 
@@ -46,6 +49,26 @@ def demo(tmp_path_factory):
 
 def _by_style(document, role):
     return [p for p in document.paragraphs if p.style.name == role["style"]]
+
+
+def test_thesis_matches_baseline(demo):
+    _, _, folder, _ = demo
+    baseline = Path(__file__).with_name("baseline") / "毕业论文"
+    output = folder / "build"
+    assert (output / "crossref.json").read_bytes() == (baseline / "crossref.json").read_bytes()
+    expected = dict(line.split("  ", 1)[::-1] for line in
+                    (baseline / "stage2.sha256").read_text(encoding="utf-8").splitlines())
+    with ZipFile(output / "_stage2.docx") as archive:
+        assert set(archive.namelist()) == set(expected)
+        for name, fingerprint in expected.items():
+            data = archive.read(name)
+            if name == "docProps/core.xml":
+                root = etree.fromstring(data)
+                for node in root:
+                    if etree.QName(node).localname in {"created", "modified", "lastPrinted"}:
+                        node.text = None
+                data = etree.tostring(root)
+            assert sha256(data).hexdigest() == fingerprint, name
 
 
 def test_build_sections_and_fields(demo):
@@ -148,9 +171,8 @@ def test_build_tables_figures_and_equations(demo):
                     assert paragraph.style.paragraph_format.line_spacing == 1
                     assert paragraph.style.element.xpath("w:pPr/w:ind/@w:firstLineChars") == ["0"]
 
-    default = profile["figure"]["default_width"]
     images = ("capacity-traces.png", "test-split.png", "reference-window.png", "prediction-errors.png")
-    for shape, name, fraction in zip(document.inline_shapes, images, (default, 0.72, default, default), strict=True):
+    for shape, name, fraction in zip(document.inline_shapes, images, (0.65, 0.72, 0.65, 0.70), strict=True):
         assert shape.width == round(width * fraction)
         with Image.open(folder / "img" / name) as image:
             assert shape.width / shape.height == pytest.approx(image.width / image.height, rel=1e-5)
@@ -212,6 +234,10 @@ def test_build_bad_manuscript_preserves_visible_undefined_reference(tmp_path):
     for problem in ("关键词数量不符", "未定义的引用", "bib 中不存在的 key", "没有标签的图", "手写的标题编号"):
         assert problem in report
     document, data = _read_build(folder)
+    page = document.sections[0]
+    width = page.page_width - page.left_margin - page.right_margin
+    default = yaml.safe_load(PROFILE_PATH.read_text(encoding="utf-8"))["figure"]["default_width"]
+    assert document.inline_shapes[0].width == round(width * default)
     assert {"kind": "undefined_reference", "label": "sec:missing-window", "chapter": 1} in data["errors"]
     assert any("见??" in paragraph.text for paragraph in document.paragraphs)
 
@@ -323,7 +349,7 @@ def test_sync_sizes_round_trip(demo, tmp_path):
     assert written.exit_code == 0 and "已写回 2 处" in written.output, written.output
     for line in (
         "fig:test-split  72% → 50%  01-绪论.md:62",
-        "fig:reference-window  未设置（默认 80%） → 95%  02-分段模型与验证方案.md:91",
+        "fig:reference-window  65% → 95%  02-分段模型与验证方案.md:91",
         "第 1 张图", "请在 Markdown 中补上图片",
     ):
         assert line in written.output and line in preview.output
@@ -331,7 +357,7 @@ def test_sync_sizes_round_trip(demo, tmp_path):
     expected = originals.copy()
     expected["01-绪论.md"] = expected["01-绪论.md"].replace(b"width=72%", b"width=50%")
     chapter = "02-分段模型与验证方案.md"
-    expected[chapter] = expected[chapter].replace(b"{#fig:reference-window}", b"{#fig:reference-window width=95%}")
+    expected[chapter] = expected[chapter].replace(b"{#fig:reference-window width=65%}", b"{#fig:reference-window width=95%}")
     assert {path.name: path.read_bytes() for path in folder.glob("*.md")} == expected
     diff = subprocess.run(["git", "-c", "core.autocrlf=false", "diff", "--unified=0"], cwd=folder,
                           check=True, capture_output=True).stdout.splitlines()

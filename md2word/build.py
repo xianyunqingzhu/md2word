@@ -3,6 +3,7 @@
 import json
 import re
 from pathlib import Path
+from shutil import copyfile
 from tempfile import TemporaryDirectory
 
 from docx import Document
@@ -11,25 +12,31 @@ from docx.shared import Emu
 
 from .check.checker import inspect
 from .check.lint import lint
-from .manuscript import manuscript_files
-from .pandoc import run_pandoc
+from .manuscript import bibliography_keys, manuscript_files, subdocuments
+from .pandoc import plain_text, run_pandoc
 from .postprocess import captions, citations, cleanup, equations, headings, images, references, structure, tables
-from .templates import load_package, read_mapping, template_path
+from .templates import DIVISIONS, division_role, load_package, matter_blocks, read_mapping, template_path
 from .word_com import export
 
 
 _FILTER = Path(__file__).with_name("filters") / "crossref.lua"
+_BIB_LANGUAGE = _FILTER.with_name("bibliography-language.lua")
 _MARKDOWN = "markdown+tex_math_dollars+fenced_divs+pipe_tables"
 _OUTPUTS = ("_stage1.docx", "crossref.json", "_stage2.docx")
 
 
-def _source(folder):
+def _source(folder, parts=None):
+    if parts is not None:
+        if not parts:
+            raise ValueError(f"{folder} 中没有按两位序号命名的译文。")
+        return "\n\n".join(f":::: {{#md2word_part_{index}}}\n\n{part.content.rstrip()}\n\n::::"
+                           for index, part in enumerate(parts, 1)) + "\n"
     abstract = folder / "00-摘要.md"
     chapters = [path for path in manuscript_files(folder) if path != abstract]
     if not chapters:
         raise ValueError(f"{folder} 中没有按两位序号命名的正文章节。")
     # 摘要保留自己的 fenced div，后处理会把它们放入指定的分节。
-    paths = [abstract, *chapters]
+    paths = [abstract, *chapters] if abstract.is_file() else chapters
     return "\n\n".join(path.read_text(encoding="utf-8-sig").rstrip() for path in paths) + "\n"
 
 
@@ -41,15 +48,33 @@ def _require_pandoc():
 
 def _metadata_options(profile):
     numbering = dict(profile["numbering"])
+    if numbering.get("scope") == "chapter":
+        numbering.pop("scope")
     numbering.update({f"heading_{i}": pattern for i, pattern in enumerate(numbering.pop("heading"), 1)})
     values = {f"numbering.{name}": value for name, value in numbering.items()}
     roles = profile["roles"]
     for key, role in (
-        ("abstract", "abstract_body"), ("keywords", "keywords"), ("table_note", "table_note"),
+        ("abstract", division_role(profile, "abstract_zh")), ("keywords", division_role(profile, "keywords_zh")),
+        ("table_note", "table_note"),
         ("equation", "equation"), ("citation", "citation"),
     ):
         values[f"style.{key}"] = roles[role]["style"]
     values["acknowledgments"] = roles["acknowledgments_title"]["text"]
+    blocks = [block["id"] for block in matter_blocks(profile)]
+    order = []
+    for block in blocks:
+        order.append(DIVISIONS.get(block, block))
+        if block in ("abstract_zh", "abstract_en") and (keywords := block.replace("abstract", "keywords", 1)) not in blocks:
+            order.append(DIVISIONS[keywords])
+    values["matter_order"] = ",".join(order)
+    for name in ("abstract_en", "keywords_en"):
+        if (role := division_role(profile, name)) not in ("abstract_body", "keywords"):
+            values[f"style.{name}"] = roles[role]["style"]
+    if profile.get("caption", {}).get("bilingual"):
+        for kind in ("figure", "table"):
+            values[f"caption.{kind}_en"] = profile["caption"][f"{kind}_en"]
+    if profile["bibliography"].get("numbered"):
+        values["bibliography_title"] = roles["bibliography_title"]["text"]
     return [f"--metadata=md2word.{key}={value}" for key, value in values.items()]
 
 
@@ -65,7 +90,7 @@ def _read_filter_data(path):
     return {key: unpack(node) for key, node in json.loads(path.read_text(encoding="utf-8"))["meta"].items()}
 
 
-def _postprocess(document, metadata, profile, data):
+def _postprocess(document, metadata, profile, data, parts, sources):
     targets = data["targets"]
     roles = profile["roles"]
     bookmarks = {}
@@ -77,7 +102,7 @@ def _postprocess(document, metadata, profile, data):
     for target in targets:
         if target["marker"] not in bookmarks:
             raise ValueError(f"Pandoc 未写入 {target['label'] or target['number']} 的定位书签。")
-    structure.apply(document, metadata, profile, bookmarks)
+    structure.apply(document, metadata, profile, bookmarks, targets, parts or (), sources)
     headings.apply(document, roles, targets, bookmarks)
     page = document.sections[0]
     text_width = Emu(page.page_width - page.left_margin - page.right_margin)
@@ -88,6 +113,41 @@ def _postprocess(document, metadata, profile, data):
     references.apply(document, profile)
     images.apply(document, profile["figure"], data["images"], text_width, targets, bookmarks)
     return cleanup.apply(document, targets, bookmarks, data["references"])
+
+
+def _bibliography_options(folder, profile, work):
+    bibliography = folder / "refs.bib"
+    if not bibliography.is_file():
+        return [], []
+    settings = profile["bibliography"]
+    if not settings.get("et_al_english"):
+        return ["--bibliography", bibliography], []
+    # BibTeX 的 language 字段不会传给 citeproc，Pandoc 使用 langid。
+    source = bibliography.read_text(encoding="utf-8-sig")
+    normalized = re.sub(r"(?im)(^[ \t]*|,[ \t]*)language(?=\s*=)", r"\1langid", source)
+    bibliography = work / "refs.bib"
+    bibliography.write_text(normalized, encoding="utf-8")
+    options = [f"--metadata=md2word.bibliography.{key}={settings[key]}" for key in ("et_al_base", "et_al_english")]
+    return ["--bibliography", bibliography], [*options, "--lua-filter", _BIB_LANGUAGE]
+
+
+def _translation_sources(parts, folder, csl, work, bibliography_args, language_args):
+    available = bibliography_keys(folder)
+    keys = list(dict.fromkeys(key for part in parts if (key := part.value("source")) in available))
+    if not keys:
+        return {}
+    # 只为出处生成著录，保留正文引文自身的首次引用顺序。
+    citations = "; ".join("@" + key for key in keys)
+    result = run_pandoc("--citeproc", *bibliography_args, "--csl", csl.name, *language_args,
+                        "--to=json", source=f"---\nnocite: '[{citations}]'\n---\n", cwd=work)
+    formatted = {}
+    for block in json.loads(result)["blocks"]:
+        if block["t"] == "Div" and block["c"][0][0] == "refs":
+            for entry in block["c"][1]:
+                if entry["t"] == "Div" and entry["c"][0][0].startswith("ref-"):
+                    key = entry["c"][0][0].removeprefix("ref-")
+                    formatted[key] = re.sub(r"^\s*\[\d+]\s*", "", plain_text(entry["c"][1]))
+    return formatted
 
 
 def _output_stem(title):
@@ -102,38 +162,50 @@ def build(folder: Path):
     if not folder.is_dir():
         raise FileNotFoundError(f"找不到文稿目录 {folder}。")
     metadata = read_mapping(folder / "meta.yaml")
-    title = metadata.get("title")
-    if not isinstance(title, str) or not title.strip():
-        raise ValueError("meta.yaml 需要填写论文题目 title。")
     template = template_path(metadata.get("template"))
     profile = load_package(template)
-    source = _source(folder)
+    metadata = {**profile.get("metadata_defaults", {}), **metadata}
+    parts = subdocuments(folder) if profile.get("subdocuments") else None
+    title = metadata.get("title") or (parts[0].title if parts else None)
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("meta.yaml 需要填写论文题目 title。")
+    metadata["title"] = title
+    title = " ".join(title.splitlines())
+    source = _source(folder, parts)
     _require_pandoc()
-    lint_issues = lint(folder, abstract_rules=profile["abstract"])
+    lint_issues = lint(folder, profile=profile, parts=parts)
 
     output = folder / "build"
     output.mkdir(exist_ok=True)
     with TemporaryDirectory(prefix="md2word-", dir=output) as temporary:
         work = Path(temporary)
-        bibliography = folder / "refs.bib"
-        bibliography_args = ["--bibliography", bibliography] if bibliography.is_file() else []
+        csl = template / profile["bibliography"]["csl"]
+        # Pandoc 会把 --csl 的值存入 DOCX 自定义属性，用相对文件名使生成结果可移植。
+        copyfile(csl, work / csl.name)
+        bibliography_args, language_args = _bibliography_options(folder, profile, work)
         run_pandoc(
             "-f", _MARKDOWN, "--lua-filter", _FILTER, "--citeproc",
-            "--csl", template / profile["bibliography"]["csl"], *bibliography_args,
+            "--csl", csl.name, *bibliography_args, *language_args,
             "--reference-doc", template / "reference.docx", "--resource-path", folder,
             *_metadata_options(profile), "-o", "_stage1.docx", cwd=work, source=source,
         )
         data = _read_filter_data(work / "filter-data.json")
         document = Document(work / "_stage1.docx")
-        labels = _postprocess(document, metadata, profile, data)
+        sources = _translation_sources(parts, folder, csl, work, bibliography_args, language_args) if parts else {}
+        labels = _postprocess(document, metadata, profile, data, parts, sources)
         document.core_properties.title = title
         if isinstance(metadata.get("author"), str):
             document.core_properties.author = metadata["author"]
         document.save(work / "_stage2.docx")
         errors = [{**entry, "chapter": int(entry["chapter"])} for entry in data["errors"]]
+        manifest = {"labels": labels, "references": data["references"], "errors": errors}
+        if parts:
+            manifest["subdocuments"] = [
+                {"title": part.title, "author-info": part.value("author-info"), "source": sources.get(part.value("source"), "")}
+                for part in parts
+            ]
         (work / "crossref.json").write_text(
-            json.dumps({"labels": labels, "references": data["references"], "errors": errors},
-                       ensure_ascii=False, indent=2) + "\n",
+            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
         stem = _output_stem(title)
@@ -145,7 +217,7 @@ def build(folder: Path):
         updated = export(work / "_stage2.docx", final, pdf)
         report = inspect(final if updated else work / "_stage2.docx", profile,
                          crossref=work / "crossref.json", pdf_path=pdf, pages_dir=work / "pages",
-                         updated=updated, title=title, lint_issues=lint_issues)
+                         updated=updated, title=title, lint_issues=lint_issues, metadata=metadata)
         (work / "检查报告.md").write_text(report.markdown(), encoding="utf-8")
         artifacts = (*_OUTPUTS, pdf.name, *((final.name,) if updated else ()), "检查报告.md")
         for filename in artifacts:

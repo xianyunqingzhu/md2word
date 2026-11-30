@@ -3,7 +3,6 @@
 __pycache__/
 ~$*
 *.egg-info/
-.pytest_cache/
 templates/样例/*
 !templates/样例/.gitkeep
 samples/

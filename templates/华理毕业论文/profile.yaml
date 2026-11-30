@@ -1,0 +1,355 @@
+# 路径和样式名按《方案设计》第 5 节组织，量值以各项注释所列来源为准。
+description: 华东理工大学本科生毕业论文（总体要求和论文部分） # 模板包用途，对应规范第一、三部分
+
+page:
+  paper: A4 # 规范 一 2
+  width_cm: 21 # 规范 一 2，A4 宽
+  height_cm: 29.7 # 规范 一 2，A4 高
+  duplex: true # 规范 一 2，双面打印
+  top_cm: 2.8 # 规范 一 3
+  bottom_cm: 2.5 # 规范 一 3
+  left_cm: 2.5 # 规范 一 3
+  right_cm: 2.5 # 规范 一 3
+  header_cm: 2 # 规范 一 3
+  footer_cm: 2 # 规范 一 3
+
+fonts:
+  east_asia: &song 宋体 # 规范 一 5
+  latin: &roman Times New Roman # 规范 一 5
+  heading_east_asia: &hei 黑体 # 规范 三(三)1
+  character_spacing_pt: &standard_spacing 0 # 规范 一 4，标准字间距
+  color: &black '000000' # 模板 正文自动黑色
+
+defaults:
+  run: &run
+    font_east_asia: *song # 规范 一 5
+    font_latin: *roman # 规范 一 5
+    size_pt: 12 # 规范 三(三)2，小四
+    bold: false # 模板 样式“Normal”
+    character_spacing_pt: *standard_spacing # 规范 一 4
+    color: *black # 模板 正文自动黑色
+  paragraph: &paragraph
+    alignment: justify # 模板 样式“Normal”，两端对齐
+    first_line_chars: 2 # 模板 正文示例与样式“Normal”
+    left_indent_pt: 0 # 模板 样式“Normal”
+    right_indent_pt: 0 # 模板 样式“Normal”
+    space_before_pt: 0 # 模板 样式“Normal”
+    space_after_pt: 0 # 模板 样式“Normal”
+    line_spacing: 1.25 # 规范 一 4
+    page_break_before: false # 模板 样式“Normal”
+    keep_with_next: false # 模板 样式“Normal”
+    keep_lines: false # 模板 样式“Normal”
+
+roles:
+  body:
+    <<: [*run, *paragraph] # 规范 一 4–5、三(三)2，其余同模板正文
+    style: Body Text # 方案 §2，Pandoc 正文
+    aliases: [Normal, First Paragraph, Compact] # 方案 §2、阶段 3，Pandoc 正文变体
+  heading_1:
+    <<: [*run, *paragraph] # 规范 一 4–5，其余见段落默认值
+    style: Heading 1 # 方案 §2，Pandoc 一级标题
+    font_east_asia: *hei # 规范 三(三)1
+    size_pt: 18 # 规范 三(三)1，小二
+    alignment: center # 规范 三(三)1
+    first_line_chars: 0 # 模板 样式“一级标题”，居中不偏移
+    space_before_pt: 12 # 规范 三(三)1
+    space_after_pt: 12 # 规范 三(三)1
+    page_break_before: true # 规范 三(三)1
+    keep_with_next: true # 决策记录，标题与下文同页
+    keep_lines: true # 决策记录，多行标题同页
+    outline_level: 1 # 规范 三(二)、三(三)1
+  heading_2:
+    <<: [*run, *paragraph] # 规范 一 4–5，其余见段落默认值
+    style: Heading 2 # 方案 §2，Pandoc 二级标题
+    font_east_asia: *hei # 规范 三(三)1
+    size_pt: 14 # 规范 三(三)1，四号
+    alignment: left # 规范 三(三)1
+    first_line_chars: 0 # 模板 样式“二级标题”
+    space_before_pt: 12 # 规范 三(三)1
+    keep_with_next: true # 决策记录，标题与下文同页
+    keep_lines: true # 决策记录，多行标题同页
+    outline_level: 2 # 规范 三(二)、三(三)1
+  heading_3:
+    <<: [*run, *paragraph] # 规范 一 4–5，其余见段落默认值
+    style: Heading 3 # 方案 §2，Pandoc 三级标题
+    font_east_asia: *hei # 规范 三(三)1
+    size_pt: 12 # 规范 三(三)1，小四
+    alignment: left # 规范 三(三)1
+    first_line_chars: 0 # 模板 样式“三级标题”
+    space_before_pt: 12 # 规范 三(三)1
+    keep_with_next: true # 决策记录，标题与下文同页
+    keep_lines: true # 决策记录，多行标题同页
+    outline_level: 3 # 规范 三(二)、三(三)1
+  title: &centered_title
+    <<: [*run, *paragraph] # 规范 一 4–5，其余见段落默认值
+    style: Title # 阶段 3，Pandoc 文档题名
+    font_east_asia: *hei # 决策记录，沿用论文各独立部分的标题
+    size_pt: 18 # 决策记录，小二
+    alignment: center # 决策记录，独立标题居中
+    first_line_chars: 0 # 模板 居中标题，如样式“一级标题”
+    space_before_pt: 12 # 决策记录，同独立部分的标题
+    space_after_pt: 12 # 决策记录，同独立部分的标题
+    keep_with_next: true # 决策记录，标题与下文同页
+    keep_lines: true # 决策记录，多行标题同页
+  abstract_title_zh:
+    <<: *centered_title # 规范 三(一)，黑体小二、居中、前后 12 磅
+    style: 摘要标题 # 阶段 3，项目样式
+    text: 摘要 # 模板 摘要标题未加冒号
+    outline_level: 1 # 模板 目录中的“摘要”
+  abstract_title_en:
+    <<: *centered_title # 规范 三(一)，小二、居中、前后 12 磅
+    style: Abstract 标题 # 阶段 3，项目样式
+    text: Abstract # 模板 英文摘要标题未加冒号
+    font_east_asia: *roman # 模板 样式“Abstract”，规范 三(一)
+    bold: true # 规范 三(一)，英文标题用粗体
+    outline_level: 1 # 模板 目录中的“Abstract”
+  abstract_body:
+    <<: [*run, *paragraph] # 规范 一 4–5、三(一)，小四、首行两格
+    style: Abstract # 阶段 3，Pandoc 摘要正文
+  keywords:
+    <<: [*run, *paragraph] # 规范 一 4–5、三(一)，小四
+    style: 关键词 # 阶段 3，关键词所在段落
+    alignment: left # 规范 三(一)，另起一行、左对齐
+    first_line_chars: 0 # 规范 三(一)，换行顶格
+    space_before_pt: 12 # 规范 三(一)
+  keywords_label_zh:
+    <<: *run # 规范 三(一)，小四
+    style: 关键词标签 # 阶段 3，行内样式
+    type: character # 规范 三(一)，同段内容换字体
+    text: '关键词：' # 模板 中文关键词段落用全角冒号
+    content_separator: '' # 模板 中文冒号后直接接内容
+    font_east_asia: *hei # 规范 三(一)
+  keywords_label_en:
+    <<: *run # 规范 三(一)，小四
+    style: Keywords 标签 # 阶段 3，行内样式
+    type: character # 规范 三(一)，标签与内容粗细不同
+    text: 'Keywords:' # 模板 英文关键词段落用半角冒号
+    content_separator: ' ' # 决策记录，英文冒号后一个半角空格
+    font_east_asia: *roman # 模板 样式“样式2”，规范 三(一)
+    bold: true # 规范 三(一)，英文标签用粗体
+  keywords_content:
+    <<: *run # 规范 三(一)，宋体/Times New Roman，小四
+    style: 关键词内容 # 阶段 3，行内样式
+    type: character # 规范 三(一)，同段跟在标签后
+  toc_title:
+    <<: *centered_title # 规范 三(二)，黑体小二、居中、前后 12 磅
+    style: TOC Heading # 阶段 3，Word 目录标题
+    text: 目录 # 规范 三(二)
+  toc_1: &toc_entry
+    <<: [*run, *paragraph] # 规范 一 4–5，其余见段落默认值
+    style: TOC 1 # 阶段 3，Word 一级目录
+    font_east_asia: *hei # 规范 三(二)
+    size_pt: 14 # 规范 三(二)，四号
+    alignment: left # 模板 样式“目录 1”
+    first_line_chars: 0 # 模板 样式“目录 1”
+    space_after_pt: 5 # 模板 样式“目录 1–3”
+    right_tab: dot # 模板 目录页码右对齐、点引导线
+  toc_2:
+    <<: *toc_entry # 规范 一 4–5、三(二)，模板 样式“目录 2”
+    style: TOC 2 # 阶段 3，Word 二级目录
+    size_pt: 12 # 规范 三(二)，小四
+    left_indent_pt: 11 # 模板 样式“目录 2”
+  toc_3:
+    <<: *toc_entry # 规范 一 4–5、三(二)，模板 样式“目录 3”
+    style: TOC 3 # 阶段 3，Word 三级目录
+    size_pt: 10.5 # 规范 三(二)，五号
+    left_indent_pt: 22 # 模板 样式“目录 3”
+  figure:
+    <<: [*run, *paragraph] # 规范 一 5，其余见段落默认值
+    style: Figure # 阶段 3，Pandoc 图片段
+    aliases: [Captioned Figure] # 阶段 3，Pandoc 带图题的图片段
+    alignment: center # 规范 三(三)3
+    first_line_chars: 0 # 决策记录，图片按版心居中
+    line_spacing: 1 # 阶段 3，图片段用单倍行距
+    keep_with_next: true # 决策记录，图片与下方图题同页
+  figure_caption: &caption
+    <<: [*run, *paragraph] # 规范 一 4–5，其余见段落默认值
+    style: Image Caption # 阶段 3，Pandoc 图题
+    size_pt: 10.5 # 规范 三(三)3，五号
+    bold: true # 规范 三(三)3
+    alignment: center # 规范 三(三)3，图题居中
+    first_line_chars: 0 # 决策记录，题注按版心居中
+    keep_lines: true # 决策记录，多行题注同页
+  table_caption:
+    <<: *caption # 规范 三(三)3，宋体五号粗体、居中
+    style: Table Caption # 阶段 3，Pandoc 表题
+    keep_with_next: true # 方案 §2，表题与下方表格同页
+  table_body: &table_text
+    <<: [*run, *paragraph] # 规范 一 4–5，其余见段落默认值
+    style: 表格内容 # 方案 §5，表格中的段落
+    size_pt: 10.5 # 规范 三(三)3，五号
+    alignment: &cell_alignment center # 模板 表格单元格段落居中
+    first_line_chars: 0 # 决策记录，文字按单元格居中
+    line_spacing: 1 # 阶段 4，表内段落单倍行距
+  table_style:
+    <<: *table_text # 规范 三(三)3，宋体五号
+    style: Table # 阶段 3，Pandoc 表格样式
+    type: table # 阶段 3，Word 表格样式
+  table_note:
+    <<: [*run, *paragraph] # 模板 “备注：”段落的两端对齐和两格缩进
+    style: 表注 # 阶段 3，项目样式
+    size_pt: 10.5 # 规范 三(三)3，五号
+  equation:
+    <<: [*run, *paragraph] # 规范 一 4–5、三(三)4
+    style: 公式 # 阶段 3，项目样式
+    size_pt: 10.5 # 规范 三(三)4，五号
+    alignment: left # 模板 公式示例段
+    first_line_chars: 0 # 阶段 4，公式统一从左缩进的位置开始
+    left_indent_chars: 2 # 阶段 4，左缩进两字符
+    right_tab: none # 方案 §2，公式编号靠右
+    keep_lines: true # 决策记录，公式段同页
+  equation_number:
+    <<: *run # 规范 一 5、三(三)4
+    style: 公式编号 # 方案 §5，编号与公式在同一段
+    type: character # 方案 §2，在公式段右对齐制表位之后
+    size_pt: 10.5 # 规范 三(三)4，五号
+  citation:
+    <<: *run # 规范 一 5、三(三)5
+    style: 引文上标 # 方案 §5，行内样式
+    type: character # 规范 三(三)5，在引用处标记
+    size_pt: 10.5 # 规范 三(三)5，五号
+    vertical_align: superscript # 规范 三(三)5
+  bibliography_title:
+    <<: *centered_title # 规范 三(四)，黑体小二、居中、前后 12 磅
+    style: 参考文献标题 # 阶段 3，项目样式
+    text: 参考文献 # 规范 三(四)
+    page_break_before: true # 规范 三(四)，另起一页
+    outline_level: 1 # 模板 目录中的“参考文献”
+  bibliography_entry:
+    <<: [*run, *paragraph] # 规范 三(四)，小四、首行两格
+    style: Bibliography # 阶段 3，Pandoc 参考文献条目
+    alignment: left # 模板 参考文献条目左对齐
+  acknowledgments_title:
+    <<: *centered_title # 规范 三(五)，黑体小二、居中、前后 12 磅
+    style: 致谢标题 # 阶段 3，项目样式
+    text: 致谢 # 规范 三(五)
+    page_break_before: true # 规范 三(五)，另起一页
+    outline_level: 1 # 模板 目录中的“致谢”
+  header:
+    <<: [*run, *paragraph] # 规范 一 4–5，其余见段落默认值
+    style: Header # 模板 样式“Header”
+    size_pt: 10.5 # 规范 三(一)、三(二)、三(三)6，五号
+    alignment: left # 规范 三(一)、三(二)、三(三)6，题目左端顶格
+    first_line_chars: 0 # 规范 三(一)、三(二)、三(三)6
+    right_tab: none # 规范 三(三)6，正文页码右对齐
+    bottom_border:
+      width_pt: 0.75 # 模板 样式“Header”的下边框
+      space_pt: 1 # 模板 样式“Header”的下边框
+      color: auto # 模板 样式“Header”的下边框
+      style: single # 模板 样式“Header”的下边框
+  footer:
+    <<: [*run, *paragraph] # 规范 一 4–5，其余见段落默认值
+    style: Footer # 模板 样式“Footer”
+    size_pt: 10.5 # 规范 三(一)、三(二)，五号
+    alignment: center # 规范 三(一)、三(二)
+    first_line_chars: 0 # 决策记录，页脚页码按版心居中
+  hyperlink:
+    style: Hyperlink # 阶段 3，Pandoc 超链接
+    type: character # 模板 样式“Hyperlink”
+    color: '0563C1' # 模板 样式“Hyperlink”，其余继承所在段
+    underline: single # 模板 样式“Hyperlink”
+
+numbering:
+  scope: chapter # 规范 三(三)3、4，图表公式按章编号
+  heading: ['{chapter}', '{chapter}.{section}', '{chapter}.{section}.{subsection}'] # 规范 三(三)1
+  heading_reference: '{number}节' # 写作规范 §8
+  figure: '图{chapter}-{n}' # 规范 三(三)3，用户确认
+  table: '表{chapter}.{n}' # 规范 三(三)3，用户确认
+  equation: '（{chapter}-{n}）' # 规范 三(三)4，用户确认
+  equation_reference: '式{number}' # 写作规范 §8
+  label_separator: ' ' # 规范 三(三)1、3，半角空格
+  citation: '[{n}]' # 规范 三(三)5，按首次出现顺序
+  citation_range_separator: '-' # 模板 例“[2-15]”
+  citation_list_separator: ',' # 模板 例“[2,8]”
+
+abstract:
+  zh_recommended_chars: 300 # 规范 三(一)
+  zh_max_chars: 500 # 规范 三(一)
+  keywords_min: 3 # 规范 三(一)
+  keywords_max: 5 # 规范 三(一)
+  keywords_zh_separator: '，' # 规范 三(一)，写作规范 §2
+  keywords_en_separator: ', ' # 规范 三(一)，写作规范 §2
+  keywords_terminal_punctuation: false # 规范 三(一)
+
+toc:
+  outline_levels: [1, 2, 3] # 规范 三(二)，由大纲级别生成标题和页码
+
+binding:
+  external_front_matter: [封面, 任务书, 作者声明] # 规范 一 1、三(六)1–3，封面由学校发放
+
+front_matter: [abstract_zh, abstract_en, toc] # 规范 三(一)、三(二)、三(六)4–5
+back_matter: [bibliography, acknowledgments] # 规范 三(四)至(六)
+
+sections:
+  # page_start 为 null 时续编，new_section 为 false 时沿用正文章节的页眉页脚。
+  - id: abstract_zh # 规范 三(一)、三(六)4
+    title_role: abstract_title_zh # 规范 三(一)
+    new_page: true # 规范 三(一)
+    single_page: true # 规范 三(一)，中文摘要单独一页
+    new_section: true # 方案 §2，独立前置节
+    page_format: upperRoman # 规范 三(一)，模板 大写罗马数字
+    page_location: footer_center # 规范 三(一)
+    page_start: 1 # 规范 三(一)，模板 首个罗马页码 I
+    header_left: meta.title # 规范 三(一)，方案 §1
+  - id: abstract_en # 规范 三(一)，英文在中文之后
+    title_role: abstract_title_en # 规范 三(一)
+    new_page: true # 规范 三(一)
+    single_page: true # 规范 三(一)，英文摘要单独一页
+    new_section: true # 方案 §2
+    page_format: upperRoman # 规范 三(一)，模板 大写罗马数字
+    page_location: footer_center # 规范 三(一)
+    page_start: null # 规范 三(一)，与中文摘要续编
+    header_left: meta.title # 规范 三(一)，方案 §1
+  - id: toc # 规范 三(二)、三(六)5
+    title_role: toc_title # 规范 三(二)
+    new_page: true # 规范 三(二)，目录单独成节
+    new_section: true # 方案 §2
+    page_format: upperRoman # 规范 三(二)，模板 大写罗马数字
+    page_location: footer_center # 规范 三(二)
+    page_start: null # 阶段 3，目录接续摘要页码
+    header_left: meta.title # 规范 三(二)，方案 §1
+  - id: body # 规范 三(三)、三(六)6
+    new_page: true # 规范 三(三)1、6
+    new_section: true # 方案 §2，从正文换编号格式和位置
+    page_format: decimal # 规范 三(三)6
+    page_location: header_right # 规范 三(三)6，页脚不显示页码
+    page_start: 1 # 阶段 3，模板 正文从 1 起
+    header_left: meta.title # 规范 三(三)6，方案 §1
+  - id: bibliography # 规范 三(四)、三(六)7
+    title_role: bibliography_title # 规范 三(四)
+    new_page: true # 规范 三(四)
+    new_section: false # 规范 三(四)，沿用正文页眉页脚
+    page_format: decimal # 规范 三(四)，沿用正文
+    page_location: header_right # 规范 三(四)，沿用正文
+    page_start: null # 规范 三(四)，与正文续编
+    header_left: meta.title # 规范 三(四)，沿用正文
+  - id: acknowledgments # 规范 三(五)、三(六)8
+    title_role: acknowledgments_title # 规范 三(五)
+    body_role: body # 规范 三(五)，格式同正文
+    new_page: true # 规范 三(五)
+    new_section: false # 规范 三(五)，沿用正文页眉页脚
+    page_format: decimal # 规范 三(五)，沿用正文
+    page_location: header_right # 规范 三(五)，沿用正文
+    page_start: null # 规范 三(五)，与前文续编
+    header_left: meta.title # 规范 三(五)，沿用正文
+
+table:
+  caption_position: above # 规范 三(三)3
+  alignment: center # 规范 三(三)3，表格居中
+  cell_alignment: *cell_alignment # 模板 表格单元格水平居中
+  cell_vertical_alignment: center # 决策记录，多行单元格垂直居中
+  top_border_pt: 1.5 # 模板 三线表顶线，方案 §2
+  bottom_border_pt: 1.5 # 模板 三线表底线，方案 §2
+  header_border_pt: 0.75 # 模板 表头下线，方案 §2
+  vertical_borders: false # 规范 三(三)3，方案 §2
+  border_color: *black # 模板 三线表线色
+  allow_split: false # 规范 三(三)3，表格不跨页
+
+figure:
+  caption_position: below # 规范 三(三)3
+  default_width: 0.8 # 方案 §5，版心宽度的 80%
+  min_dpi: 150 # 方案 §5，低分辨率提示阈值
+
+bibliography:
+  csl: gb-t-7714-2015-numeric.csl # 规范 三(四)，GB/T 7714-2015 顺序编码制，方案 §3 文件名
+  entry_prefix: '[{n}] ' # 规范 三(四)，编号后一个半角空格

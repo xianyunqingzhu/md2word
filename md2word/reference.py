@@ -71,8 +71,9 @@ def _apply_paragraph(properties, role, text_width):
     indents = {
         "left": Pt(role["left_indent_pt"]).twips,
         "right": Pt(role["right_indent_pt"]).twips,
-        "firstLineChars": round(role["first_line_chars"] * 100),
     }
+    first_line = round(role["first_line_chars"] * 100)
+    indents["firstLineChars" if first_line >= 0 else "hangingChars"] = abs(first_line)
     if "left_indent_chars" in role:
         indents["leftChars"] = round(role["left_indent_chars"] * 100)
     _add(properties, "ind", **indents)
@@ -106,6 +107,8 @@ def _configure(document, profile):
         setattr(section, field, Cm(page[key]))
     if (grid := section._sectPr.find(qn("w:docGrid"))) is not None:
         section._sectPr.remove(grid)
+    if "columns" in page:
+        section._sectPr.find(qn("w:cols")).set(qn("w:num"), str(page["columns"]))
     text_width = section.page_width.twips - section.left_margin.twips - section.right_margin.twips
 
     styles = document.styles

@@ -1,0 +1,530 @@
+# 现用字段的来源列在取值旁，决策见 README。
+description: 华东理工大学学报自然科学版单栏投稿稿 # 学报书写模板
+
+page:
+  paper: A4 # 学报模板 Word 页面大小
+  width_cm: 21 # 学报模板 A4 宽
+  height_cm: 29.7 # 学报模板 A4 高
+  columns: 1 # 学报模板单栏，w:cols 未指定 num
+  top_cm: 2.00025 # 学报模板 1134 缇
+  bottom_cm: 2.00025 # 学报模板 1134 缇
+  left_cm: 1.80093 # 学报模板 1021 缇
+  right_cm: 2.00025 # 学报模板 1134 缇
+  header_cm: 1.50107 # 学报模板 851 缇
+  footer_cm: 1.49931 # 学报模板 850 缇
+
+fonts:
+  east_asia: &song 宋体 # 学报模板 Normal
+  latin: &roman Times New Roman # 学报模板 Normal
+  heading_east_asia: &hei 黑体 # 学报模板 一级标题
+  character_spacing_pt: &standard_spacing 0 # 规范 一 4，标准字间距
+  color: &black '000000' # 继承自毕业论文 模板 正文自动黑色
+
+defaults:
+  run: &run
+    font_east_asia: *song # 规范 一 5
+    font_latin: *roman # 规范 一 5
+    size_pt: 10.5 # 学报模板 正文五号
+    bold: false # 继承自毕业论文 模板 样式“Normal”
+    character_spacing_pt: *standard_spacing # 规范 一 4
+    color: *black # 继承自毕业论文 模板 正文自动黑色
+  paragraph: &paragraph
+    alignment: justify # 继承自毕业论文 模板 样式“Normal”，两端对齐
+    first_line_chars: 2 # 学报模板 正文取原料和测试段缩进（21 磅）
+    left_indent_pt: 0 # 继承自毕业论文 模板 样式“Normal”
+    right_indent_pt: 0 # 继承自毕业论文 模板 样式“Normal”
+    space_before_pt: 0 # 继承自毕业论文 模板 样式“Normal”
+    space_after_pt: 0 # 继承自毕业论文 模板 样式“Normal”
+    line_spacing: 1.5 # 学报模板 正文文字说明，中文 1.5 倍
+    page_break_before: false # 继承自毕业论文 模板 样式“Normal”
+    keep_with_next: false # 继承自毕业论文 模板 样式“Normal”
+    keep_lines: false # 继承自毕业论文 模板 样式“Normal”
+
+roles:
+  body:
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5、三(三)2，其余同模板正文
+    style: Body Text # 方案 §2，Pandoc 正文
+    aliases: [Normal, First Paragraph, Compact] # 方案 §2、阶段 3，Pandoc 正文变体
+  heading_1:
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5，其余见段落默认值
+    style: Heading 1 # 方案 §2，Pandoc 一级标题
+    font_east_asia: *hei # 继承自毕业论文 规范 三(三)1
+    size_pt: 14 # 学报模板 实验部分，四号
+    alignment: left # 学报模板 左侧起排
+    first_line_chars: 0 # 继承自毕业论文 模板 样式“一级标题”，居中不偏移
+    space_before_pt: 7.8 # 学报模板 半行的固定磅数对应值
+    space_after_pt: 0 # 学报模板 实验部分
+    page_break_before: false # 学报模板 章节接排
+    keep_with_next: true # 决策记录，标题与下文同页
+    keep_lines: true # 决策记录，多行标题同页
+    outline_level: 1 # 继承自毕业论文 规范 三(二)、三(三)1
+    bold: true # 学报模板 实验部分
+
+  heading_2:
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5，其余见段落默认值
+    style: Heading 2 # 方案 §2，Pandoc 二级标题
+    font_east_asia: *song # 学报模板 原料和试剂
+    size_pt: 10.5 # 学报模板 二级标题五号
+    alignment: left # 继承自毕业论文 规范 三(三)1
+    first_line_chars: 0 # 继承自毕业论文 模板 样式“二级标题”
+    space_before_pt: 7.8 # 学报模板 段前半行对应值
+    keep_with_next: true # 决策记录，标题与下文同页
+    keep_lines: true # 决策记录，多行标题同页
+    outline_level: 2 # 继承自毕业论文 规范 三(二)、三(三)1
+    bold: true # 学报模板 原料和试剂
+
+  heading_3:
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5，其余见段落默认值
+    style: Heading 3 # 方案 §2，Pandoc 三级标题
+    font_east_asia: *song # 学报模板 2.2.1 正文
+    size_pt: 10.5 # 学报模板 2.2.1 五号
+    alignment: left # 继承自毕业论文 规范 三(三)1
+    first_line_chars: 0 # 继承自毕业论文 模板 样式“三级标题”
+    space_before_pt: 7.8 # 学报模板 段前半行对应值
+    keep_with_next: false # 决策记录，正文就在同段
+    keep_lines: false # 决策记录，可按正文分页
+    outline_level: 3 # 继承自毕业论文 规范 三(二)、三(三)1
+    run_in: true # 学报模板 2.2.1、2.2.2 内嵌标题
+    run_in_role: heading_3_inline # 学报模板 2.2.1 题名粗体
+    run_in_separator: '　' # 阶段10 要求，一个全角空格
+
+  title: &centered_title
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5，其余见段落默认值
+    style: Title # 阶段 3，Pandoc 文档题名
+    font_east_asia: *hei # 决策记录，沿用论文各独立部分的标题
+    size_pt: 16 # 学报模板 中文题名三号
+    alignment: center # 决策记录，独立标题居中
+    first_line_chars: 0 # 模板 居中标题，如样式“一级标题”
+    space_before_pt: 15.6 # 学报模板 段前一行的固定磅数对应值
+    space_after_pt: 6 # 学报模板 中文题名段后
+    keep_with_next: true # 决策记录，标题与下文同页
+    keep_lines: true # 决策记录，多行标题同页
+    font_latin: *hei # 学报模板 中文题名西文字体
+
+  abstract_title_zh:
+    <<: *centered_title # 继承自毕业论文 规范 三(一)，黑体小二、居中、前后 12 磅
+    style: 摘要标题 # 阶段 3，项目样式
+    text: 摘要 # 模板 摘要标题未加冒号
+    outline_level: 1 # 模板 目录中的“摘要”
+  abstract_title_en:
+    <<: *centered_title # 继承自毕业论文 规范 三(一)，小二、居中、前后 12 磅
+    style: Abstract 标题 # 阶段 3，项目样式
+    text: Abstract # 模板 英文摘要标题未加冒号
+    font_east_asia: *roman # 继承自毕业论文 模板 样式“Abstract”，规范 三(一)
+    bold: true # 继承自毕业论文 规范 三(一)，英文标题用粗体
+    outline_level: 1 # 模板 目录中的“Abstract”
+  abstract_body:
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5、三(一)，小四、首行两格
+    style: Abstract # 阶段 3，Pandoc 摘要正文
+    size_pt: 9 # 学报模板 摘要小五
+    first_line_chars: 0 # 学报模板 摘要顶格
+    right_indent_pt: 21 # 学报模板 中文摘要右缩进
+    space_after_pt: 7.8 # 学报模板 半行对应值
+
+  keywords:
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5、三(一)，小四
+    style: 关键词 # 阶段 3，关键词所在段落
+    alignment: justify # 学报模板 Normal
+    first_line_chars: 0 # 继承自毕业论文 规范 三(一)，换行顶格
+    space_before_pt: 0 # 学报模板 中文关键词
+    size_pt: 9 # 学报模板 中文关键词小五
+    right_indent_pt: 21 # 学报模板 中文关键词右缩进
+    space_after_pt: 7.8 # 学报模板 半行对应值
+
+  keywords_label_zh:
+    <<: *run # 继承自毕业论文 规范 三(一)，小四
+    style: 关键词标签 # 阶段 3，行内样式
+    type: character # 继承自毕业论文 规范 三(一)，同段内容换字体
+    text: '关键词：' # 模板 中文关键词段落用全角冒号
+    content_separator: ' ' # 学报模板 标签与内容之间留空
+    font_east_asia: *hei # 继承自毕业论文 规范 三(一)
+    size_pt: 9 # 学报模板 中文关键词标签小五
+    bold: true # 学报模板 中文关键词粗体
+
+  keywords_label_en:
+    <<: *run # 继承自毕业论文 规范 三(一)，小四
+    style: Keywords 标签 # 阶段 3，行内样式
+    type: character # 继承自毕业论文 规范 三(一)，标签与内容粗细不同
+    text: 'Key words:' # 学报模板 英文关键词标签
+    content_separator: ' ' # 决策记录，英文冒号后一个半角空格
+    font_east_asia: *hei # 学报模板 Key words
+    bold: true # 继承自毕业论文 规范 三(一)，英文标签用粗体
+    size_pt: 10.5 # 学报模板 Key words 五号
+
+  keywords_content:
+    <<: *run # 继承自毕业论文 规范 三(一)，宋体/Times New Roman，小四
+    style: 关键词内容 # 阶段 3，行内样式
+    type: character # 继承自毕业论文 规范 三(一)，同段跟在标签后
+    font_east_asia: 仿宋 # 学报模板 仿宋_GB2312，决策记录用 Windows 仿宋
+    size_pt: 9 # 学报模板 中文关键词小五
+
+  toc_title:
+    <<: *centered_title # 继承自毕业论文 规范 三(二)，黑体小二、居中、前后 12 磅
+    style: TOC Heading # 阶段 3，Word 目录标题
+    text: 目录 # 继承自毕业论文 规范 三(二)
+  toc_1: &toc_entry
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5，其余见段落默认值
+    style: TOC 1 # 阶段 3，Word 一级目录
+    font_east_asia: *hei # 继承自毕业论文 规范 三(二)
+    size_pt: 14 # 继承自毕业论文 规范 三(二)，四号
+    alignment: left # 继承自毕业论文 模板 样式“目录 1”
+    first_line_chars: 0 # 继承自毕业论文 模板 样式“目录 1”
+    space_after_pt: 5 # 继承自毕业论文 模板 样式“目录 1–3”
+    right_tab: dot # 模板 目录页码右对齐、点引导线
+  toc_2:
+    <<: *toc_entry # 继承自毕业论文 规范 一 4–5、三(二)，模板 样式“目录 2”
+    style: TOC 2 # 阶段 3，Word 二级目录
+    size_pt: 12 # 继承自毕业论文 规范 三(二)，小四
+    left_indent_pt: 11 # 继承自毕业论文 模板 样式“目录 2”
+  toc_3:
+    <<: *toc_entry # 继承自毕业论文 规范 一 4–5、三(二)，模板 样式“目录 3”
+    style: TOC 3 # 阶段 3，Word 三级目录
+    size_pt: 10.5 # 继承自毕业论文 规范 三(二)，五号
+    left_indent_pt: 22 # 继承自毕业论文 模板 样式“目录 3”
+  figure:
+    <<: [*run, *paragraph] # 规范 一 5，其余见段落默认值
+    style: Figure # 阶段 3，Pandoc 图片段
+    aliases: [Captioned Figure] # 阶段 3，Pandoc 带图题的图片段
+    alignment: center # 继承自毕业论文 规范 三(三)3
+    first_line_chars: 0 # 决策记录，图片按版心居中
+    line_spacing: 1 # 图片段无文本，单倍使图片撑开段高
+    keep_with_next: true # 决策记录，图片与下方图题同页
+  figure_caption: &caption
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5，其余见段落默认值
+    style: Image Caption # 阶段 3，Pandoc 图题
+    size_pt: 10.5 # 学报模板 中英文题注五号
+    bold: false # 学报模板 中英文表题和图题常规
+    alignment: center # 继承自毕业论文 规范 三(三)3，图题居中
+    first_line_chars: 0 # 决策记录，题注按版心居中
+    keep_lines: true # 决策记录，多行题注同页
+
+  table_caption:
+    <<: *caption # 继承自毕业论文 规范 三(三)3，宋体五号粗体、居中
+    style: Table Caption # 阶段 3，Pandoc 表题
+    keep_with_next: true # 方案 §2，表题与下方表格同页
+  table_body: &table_text
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5，其余见段落默认值
+    style: 表格内容 # 方案 §5，表格中的段落
+    size_pt: 10.5 # 学报模板 表格五号
+    alignment: &cell_alignment center # 模板 表格单元格段落居中
+    first_line_chars: 0 # 决策记录，文字按单元格居中
+    line_spacing: 1.5 # 学报模板 表格示例行距
+
+  table_style:
+    <<: *table_text # 继承自毕业论文 规范 三(三)3，宋体五号
+    style: Table # 阶段 3，Pandoc 表格样式
+    type: table # 阶段 3，Word 表格样式
+  table_note:
+    <<: [*run, *paragraph] # 模板 “备注：”段落的两端对齐和两格缩进
+    style: 表注 # 阶段 3，项目样式
+    size_pt: 10.5 # 继承自毕业论文 规范 三(三)3，五号
+  equation:
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5、三(三)4
+    style: 公式 # 阶段 3，项目样式
+    size_pt: 10.5 # 继承自毕业论文 规范 三(三)4，五号
+    alignment: left # 模板 公式示例段
+    first_line_chars: 0 # 阶段 4，公式统一从左缩进的位置开始
+    left_indent_chars: 2 # 阶段 4，左缩进两字符
+    right_tab: none # 方案 §2，公式编号靠右
+    keep_lines: true # 决策记录，公式段同页
+  equation_number:
+    <<: *run # 规范 一 5、三(三)4
+    style: 公式编号 # 方案 §5，编号与公式在同一段
+    type: character # 方案 §2，在公式段右对齐制表位之后
+    size_pt: 10.5 # 继承自毕业论文 规范 三(三)4，五号
+  citation:
+    <<: *run # 规范 一 5、三(三)5
+    style: 引文上标 # 方案 §5，行内样式
+    type: character # 继承自毕业论文 规范 三(三)5，在引用处标记
+    size_pt: 10.5 # 继承自毕业论文 规范 三(三)5，五号
+    vertical_align: superscript # 继承自毕业论文 规范 三(三)5
+  bibliography_title:
+    <<: *centered_title # 继承自毕业论文 规范 三(四)，黑体小二、居中、前后 12 磅
+    style: 参考文献标题 # 阶段 3，项目样式
+    text: '参考文献：' # 学报模板 参考文献标题写法
+    page_break_before: false # 学报模板 英文摘要之后连续排
+    outline_level: 1 # 决策记录，仅作 Word 导航
+    size_pt: 10 # 学报模板 参考文献标题
+    font_latin: *hei # 学报模板 参考文献标题
+    bold: true # 学报模板 参考文献标题
+    alignment: left # 学报模板 首行顶格
+    space_after_pt: 0 # 学报模板 参考文献标题
+
+  bibliography_entry:
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 三(四)，小四、首行两格
+    style: Bibliography # 阶段 3，Pandoc 参考文献条目
+    alignment: justify # 学报模板 Normal，两端对齐
+    size_pt: 9 # 学报模板 著录条目小五
+    left_indent_pt: 18 # 学报模板 续行左缩进
+    first_line_chars: -2 # 学报模板 悬挂两字
+
+  acknowledgments_title:
+    <<: *centered_title # 继承自毕业论文 规范 三(五)，黑体小二、居中、前后 12 磅
+    style: 致谢标题 # 阶段 3，项目样式
+    text: 致谢 # 继承自毕业论文 规范 三(五)
+    page_break_before: true # 继承自毕业论文 规范 三(五)，另起一页
+    outline_level: 1 # 模板 目录中的“致谢”
+  header:
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5，其余见段落默认值
+    style: Header # 继承自毕业论文 模板 样式“Header”
+    size_pt: 10.5 # 继承自毕业论文 规范 三(一)、三(二)、三(三)6，五号
+    alignment: left # 继承自毕业论文 规范 三(一)、三(二)、三(三)6，题目左端顶格
+    first_line_chars: 0 # 继承自毕业论文 规范 三(一)、三(二)、三(三)6
+    right_tab: none # 继承自毕业论文 规范 三(三)6，正文页码右对齐
+  footer:
+    <<: [*run, *paragraph] # 继承自毕业论文 规范 一 4–5，其余见段落默认值
+    style: Footer # 继承自毕业论文 模板 样式“Footer”
+    size_pt: 10.5 # 继承自毕业论文 规范 三(一)、三(二)，五号
+    alignment: center # 继承自毕业论文 规范 三(一)、三(二)
+    first_line_chars: 0 # 决策记录，页脚页码按版心居中
+  hyperlink:
+    style: Hyperlink # 阶段 3，Pandoc 超链接
+    type: character # 继承自毕业论文 模板 样式“Hyperlink”
+    color: '0563C1' # 继承自毕业论文 模板 样式“Hyperlink”，其余继承所在段
+    underline: single # 继承自毕业论文 模板 样式“Hyperlink”
+
+  doi_line:
+    <<: [*run, *paragraph] # 学报模板 DOI 行，正文默认样式
+    style: DOI 行 # 学报模板 DOI 独立段
+    font_latin: *song # 学报模板 DOI 行实际的西文字体
+    size_pt: 9 # 学报模板 DOI 小五
+    first_line_chars: 0 # 学报模板 DOI 无首行缩进
+    right_indent_pt: 21 # 学报模板 DOI 右缩进
+    space_after_pt: 7.8 # 学报模板 段后半行对应值
+    keep_with_next: true # 决策记录，DOI 与题名同页
+  doi_label:
+    <<: *run # 学报模板 DOI 标签
+    style: DOI 标签 # 学报模板 DOI 标签
+    type: character # 学报模板 同段标签
+    font_latin: *song # 学报模板 DOI 行西文字体
+    size_pt: 9 # 学报模板 DOI 小五
+    bold: true # 学报模板 DOI 标签
+  author_line: &journal_author
+    <<: [*run, *paragraph] # 学报模板 作者行
+    style: 中文作者行 # 学报模板 中文作者
+    font_east_asia: 楷体 # 学报模板 中文作者
+    font_latin: 楷体 # 学报模板 中文作者所在 run
+    size_pt: 12 # 学报模板 中文作者小四
+    alignment: center # 学报模板 中文作者行
+    first_line_chars: 0 # 学报模板 中文作者无缩进
+    keep_with_next: true # 决策记录，作者和单位同页
+    keep_lines: true # 决策记录，多行作者保持完整
+  corresponding_mark:
+    <<: *run # 学报模板 通讯标记
+    style: 通讯标记 # 学报模板 作者行星号
+    type: character # 学报模板 同段星号
+    font_east_asia: 楷体 # 学报模板 星号处中文字体设为楷体
+    size_pt: 12 # 学报模板 星号字号小四，上标后自动缩小
+    vertical_align: superscript # 学报模板 星号上标
+  affiliation_line: &journal_affiliation
+    <<: *journal_author # 学报模板 与作者同字号的单位段
+    style: 中文单位行 # 学报模板 中文单位
+    font_latin: *roman # 学报模板 单位西文
+    left_indent_pt: 21.3 # 学报模板 中文单位左缩进
+    right_indent_pt: 20.15 # 学报模板 中文单位右缩进
+  abstract_label_zh:
+    <<: *run # 学报模板 中文摘要标签
+    style: 学报摘要标签 # 学报模板 中文摘要标签
+    type: character # 学报模板 同段换字体
+    text: '摘  要：' # 学报模板 标签原写法
+    content_separator: ' ' # 学报模板 冒号后留空
+    font_east_asia: *hei # 学报模板 中文黑体
+    size_pt: 9 # 学报模板 小五
+    bold: true # 学报模板 中文标签加粗
+  classification_line:
+    <<: [*run, *paragraph] # 学报模板 分类号行
+    style: 分类号与标志码 # 学报模板 分类号和标志码同行
+    font_east_asia: *hei # 学报模板 分类号行中文实际字体
+    size_pt: 9 # 学报模板 分类号小五
+    first_line_chars: 0 # 学报模板 分类号顶格
+    right_indent_pt: 20.15 # 学报模板 分类号段右缩进
+  classification_label:
+    <<: *run # 学报模板 分类号标签
+    style: 分类标签 # 学报模板 分类号、标志码标签
+    type: character # 学报模板 同段换粗体
+    font_east_asia: *hei # 学报模板 分类号标签黑体
+    size_pt: 9 # 学报模板 分类标签小五
+    bold: true # 学报模板 标签粗体
+  title_en:
+    <<: *centered_title # 学报模板 英文题名同为 16 磅
+    style: 英文题名 # 学报模板 英文题名
+    font_latin: *roman # 决策记录，英语字母按模板默认罗马字体
+  author_line_en:
+    <<: *journal_author # 学报模板 英文作者拼音，12 磅
+    style: 英文作者行 # 学报模板 英文作者
+    font_latin: *roman # 学报模板 西文默认字体
+  affiliation_line_en:
+    <<: *journal_affiliation # 学报模板 英文单位，12 磅
+    style: 英文单位行 # 学报模板 英文单位
+    left_indent_pt: 0 # 学报模板 英文单位段
+  abstract_body_en:
+    <<: [*run, *paragraph] # 学报模板 英文摘要
+    style: 英文摘要正文 # 学报模板 英文摘要
+    size_pt: 9 # 学报模板 英文摘要小五
+    first_line_chars: 0 # 学报模板 英文摘要顶格
+    keep_with_next: true # 决策记录，英文摘要与关键词同页接续
+  abstract_label_en:
+    <<: *run # 学报模板 英文摘要标签 10.5 磅
+    style: 学报 Abstract 标签 # 学报模板 英文摘要标签
+    type: character # 学报模板 同段标签
+    text: 'Abstract:' # 学报模板 英文摘要标签
+    content_separator: ' ' # 学报模板 标签和内容之间留空
+    bold: true # 学报模板 英文标签粗体
+  keywords_en:
+    <<: [*run, *paragraph] # 学报模板 英文关键词
+    style: 英文关键词正文 # 学报模板 英文关键词
+    size_pt: 10 # 学报模板 英文关键词实际字号 10 磅
+    first_line_chars: 0 # 学报模板 英文关键词顶格
+    keep_with_next: true # 决策记录，关键词与文献标题同页接续
+  keywords_content_en:
+    <<: *run # 学报模板 英文关键词内容
+    style: 英文关键词文字 # 学报模板 英文关键词内容
+    type: character # 学报模板 同段内容
+    size_pt: 10 # 学报模板 英文关键词实际字号 10 磅
+  introduction:
+    <<: [*run, *paragraph] # 学报模板 引言文字
+    style: 引言正文 # 学报模板 未编号引言
+    first_line_chars: 0 # 学报模板 引言顶格
+    run_in: true # 学报模板 “引言：”后直接接正文
+    run_in_role: intro_label # 学报模板 引言同段标签
+    run_in_separator: '：' # 学报模板 引言标签冒号
+  intro_label:
+    <<: *run # 学报模板 引言标签正文五号
+    style: 引言标签 # 学报模板 引言同段标签
+    type: character # 学报模板 引言同段
+  heading_3_inline:
+    <<: *run # 学报模板 内嵌标题五号
+    style: 三级标题文字 # 学报模板 三级标题嵌入正文
+    type: character # 学报模板 同段格式
+    bold: true # 学报模板 三级标题文字粗体
+  figure_caption_en:
+    <<: *caption # 学报模板 备注1，双语题注与表题同格式
+    style: 英文图题 # 学报模板 备注1 中英图题
+  table_caption_en:
+    <<: *caption # 学报模板 Table 1
+    style: 英文表题 # 学报模板 Table 1 英文题注
+    keep_with_next: true # 决策记录，双语表题与表同页
+
+numbering:
+  unnumbered_heading: 引言 # 学报模板 正文引言
+  unnumbered_role: introduction # 学报模板 引言标签随文
+  scope: document # 学报模板 备注1 示例表1，全文顺排
+  heading: ['{chapter}', '{chapter}.{section}', '{chapter}.{section}.{subsection}'] # 继承自毕业论文 规范 三(三)1
+  heading_reference: '{number}节' # 写作规范 §8
+  figure: '图{n}' # 学报模板 备注1 双语、全文编号
+  table: '表{n}' # 学报模板 备注1 示例表1
+  equation: '({n})' # 任务说明，按全文编号、半角括号
+  equation_reference: '式{number}' # 写作规范 §8
+  label_separator: ' ' # 继承自毕业论文 规范 三(三)1、3，半角空格
+  citation: '[{n}]' # 继承自毕业论文 规范 三(三)5，按首次出现顺序
+  citation_range_separator: '-' # 模板 例“[2-15]”
+  citation_list_separator: ',' # 模板 例“[2,8]”
+
+abstract:
+  check_content: false # 任务说明，所有摘要和关键词内容由作者自查
+  zh_recommended_chars: 300 # 继承自毕业论文 规范 三(一)
+  zh_max_chars: 500 # 继承自毕业论文 规范 三(一)
+  keywords_min: 3 # 继承自毕业论文 规范 三(一)
+  keywords_max: 5 # 继承自毕业论文 规范 三(一)
+  keywords_zh_separator: '，' # 继承自毕业论文 规范 三(一)，写作规范 §2
+  keywords_en_separator: ', ' # 继承自毕业论文 规范 三(一)，写作规范 §2
+  keywords_terminal_punctuation: false # 继承自毕业论文 规范 三(一)
+
+toc:
+  outline_levels: [1, 2, 3] # 继承自毕业论文 规范 三(二)，由大纲级别生成标题和页码
+
+caption:
+  bilingual: true # 学报模板 备注1
+  figure_en: 'Figure {n}' # 学报模板 备注1 双语，匹配 Table 1 写法
+  table_en: 'Table {n}' # 学报模板 备注1 示例
+
+metadata_defaults:
+  doi: '' # 学报模板 第一行
+  clc: '' # 学报模板 中图分类号
+  doc-code: A # 学报模板 文献标志码示例
+  affiliation: '' # 学报模板 中文单位
+  affiliation-en: '' # 学报模板 英文单位
+  title-en: '' # 学报模板 英文题名
+  author-en: '' # 学报模板 英文作者拼音
+  corresponding: '' # 学报模板 通讯作者信息预留，星号写在 author 字段
+
+front_matter:
+  - id: doi # 学报模板 第一行
+    role: doi_line # 学报模板 DOI 行
+    runs:
+      - text: 'DOI：' # 学报模板 固定标签
+        inline_role: doi_label # 学报模板 标签加粗
+      - text: '{doi}' # 学报模板 DOI 值
+  - id: title # 学报模板 中文题名
+    role: title # 学报模板 中文题名
+    text: '{title}' # 学报模板 中文题名
+  - id: author # 学报模板 中文作者
+    role: author_line # 学报模板 中文作者
+    text: '{author}' # 任务说明，原样输出
+    superscript_marker: '*' # 学报模板 通讯作者星号
+    marker_role: corresponding_mark # 学报模板 通讯作者星号上标
+  - id: affiliation # 学报模板 中文单位
+    role: affiliation_line # 学报模板 中文单位
+    text: '({affiliation})' # 学报模板 半角括号
+  - id: abstract_zh # 学报模板 中文摘要
+    label_role: abstract_label_zh # 学报模板 “摘  要：”
+  - keywords_zh # 学报模板 中文关键词
+  - id: classification # 学报模板 中图分类号和文献标志码同行
+    role: classification_line # 学报模板 分类行
+    runs:
+      - text: '中图分类号：' # 学报模板 分类号标签
+        inline_role: classification_label # 学报模板 标签加粗
+      - text: "{clc}\t" # 学报模板 两字段之间有制表符
+      - text: '文献标志码：' # 学报模板 标志码标签
+        inline_role: classification_label # 学报模板 标签加粗
+      - text: '{doc-code}' # 学报模板 标志码值
+back_matter:
+  - id: title_en # 学报模板 英文题名
+    role: title_en # 学报模板 英文题名
+    text: '{title-en}' # 学报模板 英文题名
+  - id: author_en # 学报模板 作者拼音
+    role: author_line_en # 学报模板 作者拼音
+    text: '{author-en}' # 学报模板 作者拼音
+  - id: affiliation_en # 学报模板 英文单位
+    role: affiliation_line_en # 学报模板 英文单位
+    text: '({affiliation-en})' # 学报模板 半角括号
+  - id: abstract_en # 学报模板 英文摘要
+    role: abstract_body_en # 学报模板 英文摘要
+    label_role: abstract_label_en # 学报模板 Abstract:
+  - id: keywords_en # 学报模板 英文关键词
+    role: keywords_en # 学报模板 英文关键词
+  - bibliography # 学报模板 参考文献
+sections:
+  - id: body # 学报模板 单栏投稿稿
+    new_page: true # 学报模板 文稿开头
+    new_section: true # 决策记录，投稿稿正文与文前文后同节
+    page_format: decimal # Word 默认页码格式
+    page_start: null # 学报模板 投稿稿无显式页码起始值
+    page_location: none # 学报模板 投稿稿无可见页码字段
+    header_left: '' # 决策记录，抬头例示是期刊占位
+  - id: bibliography # 学报模板 英文关键词之后参考文献
+    title_role: bibliography_title # 学报模板 参考文献
+    new_section: false # 学报模板 同节接排
+
+table:
+  caption_position: above # 继承自毕业论文 规范 三(三)3
+  alignment: center # 继承自毕业论文 规范 三(三)3，表格居中
+  cell_alignment: *cell_alignment # 模板 表格单元格水平居中
+  cell_vertical_alignment: center # 决策记录，多行单元格垂直居中
+  top_border_pt: 1.5 # 模板 三线表顶线，方案 §2
+  bottom_border_pt: 1.5 # 模板 三线表底线，方案 §2
+  header_border_pt: 0.5 # 学报模板 表头下线 w:sz=4
+  vertical_borders: false # 继承自毕业论文 规范 三(三)3，方案 §2
+  border_color: *black # 模板 三线表线色
+  allow_split: false # 继承自毕业论文 规范 三(三)3，表格不跨页
+
+figure:
+  caption_position: below # 继承自毕业论文 规范 三(三)3
+  default_width: 0.8 # 方案 §5，版心宽度的 80%
+  min_dpi: null # 学报模板 备注1，图像素材由作者自查
+
+bibliography:
+  csl: gb-t-7714-2015-numeric.csl # 继承自毕业论文 规范 三(四)，GB/T 7714-2015 顺序编码制，方案 §3 文件名
+  entry_prefix: '[{n}] ' # 继承自毕业论文 规范 三(四)，编号后一个半角空格
+  et_al_base: 等 # CSL 默认中文 locale
+  et_al_english: et al # 学报模板 英文条目超过 3 位作者

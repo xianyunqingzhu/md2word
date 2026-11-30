@@ -19,7 +19,7 @@ from md2word.ooxml import add, element
 from md2word.postprocess.tables import apply as apply_tables
 
 
-TEMPLATE = Path(__file__).resolve().parents[1] / "templates" / "ecust-thesis"
+TEMPLATE = Path(__file__).resolve().parents[1] / "templates" / "华理毕业论文"
 
 
 def test_actual_format_follows_both_style_chains_and_direct_format():

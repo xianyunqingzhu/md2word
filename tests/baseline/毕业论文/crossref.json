@@ -1,0 +1,376 @@
+{
+  "labels": {
+    "sec:_heading-1": {
+      "number": "1",
+      "type": "heading",
+      "chapter": 1,
+      "bookmark": "sec:_heading-1",
+      "role": "heading_1"
+    },
+    "sec:_heading-2": {
+      "number": "1.1",
+      "type": "heading",
+      "chapter": 1,
+      "bookmark": "sec:_heading-2",
+      "role": "heading_2"
+    },
+    "sec:_heading-3": {
+      "number": "1.1.1",
+      "type": "heading",
+      "chapter": 1,
+      "bookmark": "sec:_heading-3",
+      "role": "heading_3"
+    },
+    "fig:capacity-traces": {
+      "number": "图1-1",
+      "type": "figure",
+      "chapter": 1,
+      "bookmark": "fig:capacity-traces"
+    },
+    "sec:_heading-5": {
+      "number": "1.1.2",
+      "type": "heading",
+      "chapter": 1,
+      "bookmark": "sec:_heading-5",
+      "role": "heading_3"
+    },
+    "sec:_heading-6": {
+      "number": "1.1.3",
+      "type": "heading",
+      "chapter": 1,
+      "bookmark": "sec:_heading-6",
+      "role": "heading_3"
+    },
+    "sec:_heading-7": {
+      "number": "1.2",
+      "type": "heading",
+      "chapter": 1,
+      "bookmark": "sec:_heading-7",
+      "role": "heading_2"
+    },
+    "sec:_heading-8": {
+      "number": "1.2.1",
+      "type": "heading",
+      "chapter": 1,
+      "bookmark": "sec:_heading-8",
+      "role": "heading_3"
+    },
+    "sec:_heading-9": {
+      "number": "1.2.2",
+      "type": "heading",
+      "chapter": 1,
+      "bookmark": "sec:_heading-9",
+      "role": "heading_3"
+    },
+    "fig:test-split": {
+      "number": "图1-2",
+      "type": "figure",
+      "chapter": 1,
+      "bookmark": "fig:test-split"
+    },
+    "sec:_heading-11": {
+      "number": "1.3",
+      "type": "heading",
+      "chapter": 1,
+      "bookmark": "sec:_heading-11",
+      "role": "heading_2"
+    },
+    "sec:_heading-12": {
+      "number": "1.3.1",
+      "type": "heading",
+      "chapter": 1,
+      "bookmark": "sec:_heading-12",
+      "role": "heading_3"
+    },
+    "sec:_heading-13": {
+      "number": "2",
+      "type": "heading",
+      "chapter": 2,
+      "bookmark": "sec:_heading-13",
+      "role": "heading_1"
+    },
+    "sec:_heading-14": {
+      "number": "2.1",
+      "type": "heading",
+      "chapter": 2,
+      "bookmark": "sec:_heading-14",
+      "role": "heading_2"
+    },
+    "sec:_heading-15": {
+      "number": "2.1.1",
+      "type": "heading",
+      "chapter": 2,
+      "bookmark": "sec:_heading-15",
+      "role": "heading_3"
+    },
+    "tbl:cell-groups": {
+      "number": "表2.1",
+      "type": "table",
+      "chapter": 2,
+      "bookmark": "tbl:cell-groups"
+    },
+    "sec:_heading-17": {
+      "number": "2.1.2",
+      "type": "heading",
+      "chapter": 2,
+      "bookmark": "sec:_heading-17",
+      "role": "heading_3"
+    },
+    "eq:retention": {
+      "number": "（2-1）",
+      "type": "equation",
+      "chapter": 2,
+      "bookmark": "eq:retention"
+    },
+    "eq:slope": {
+      "number": "（2-2）",
+      "type": "equation",
+      "chapter": 2,
+      "bookmark": "eq:slope"
+    },
+    "sec:_heading-20": {
+      "number": "2.1.3",
+      "type": "heading",
+      "chapter": 2,
+      "bookmark": "sec:_heading-20",
+      "role": "heading_3"
+    },
+    "tbl:cycle-window": {
+      "number": "表2.2",
+      "type": "table",
+      "chapter": 2,
+      "bookmark": "tbl:cycle-window"
+    },
+    "sec:validation-window": {
+      "number": "2.2",
+      "type": "heading",
+      "chapter": 2,
+      "bookmark": "sec:validation-window",
+      "role": "heading_2"
+    },
+    "sec:_heading-23": {
+      "number": "2.2.1",
+      "type": "heading",
+      "chapter": 2,
+      "bookmark": "sec:_heading-23",
+      "role": "heading_3"
+    },
+    "fig:reference-window": {
+      "number": "图2-1",
+      "type": "figure",
+      "chapter": 2,
+      "bookmark": "fig:reference-window"
+    },
+    "sec:_heading-25": {
+      "number": "2.2.2",
+      "type": "heading",
+      "chapter": 2,
+      "bookmark": "sec:_heading-25",
+      "role": "heading_3"
+    },
+    "eq:piecewise": {
+      "number": "（2-3）",
+      "type": "equation",
+      "chapter": 2,
+      "bookmark": "eq:piecewise"
+    },
+    "sec:_heading-27": {
+      "number": "2.2.3",
+      "type": "heading",
+      "chapter": 2,
+      "bookmark": "sec:_heading-27",
+      "role": "heading_3"
+    },
+    "sec:_heading-28": {
+      "number": "2.3",
+      "type": "heading",
+      "chapter": 2,
+      "bookmark": "sec:_heading-28",
+      "role": "heading_2"
+    },
+    "sec:_heading-29": {
+      "number": "2.3.1",
+      "type": "heading",
+      "chapter": 2,
+      "bookmark": "sec:_heading-29",
+      "role": "heading_3"
+    },
+    "sec:_heading-30": {
+      "number": "3",
+      "type": "heading",
+      "chapter": 3,
+      "bookmark": "sec:_heading-30",
+      "role": "heading_1"
+    },
+    "sec:_heading-31": {
+      "number": "3.1",
+      "type": "heading",
+      "chapter": 3,
+      "bookmark": "sec:_heading-31",
+      "role": "heading_2"
+    },
+    "sec:_heading-32": {
+      "number": "3.1.1",
+      "type": "heading",
+      "chapter": 3,
+      "bookmark": "sec:_heading-32",
+      "role": "heading_3"
+    },
+    "eq:mae": {
+      "number": "（3-1）",
+      "type": "equation",
+      "chapter": 3,
+      "bookmark": "eq:mae"
+    },
+    "tbl:error-summary": {
+      "number": "表3.1",
+      "type": "table",
+      "chapter": 3,
+      "bookmark": "tbl:error-summary"
+    },
+    "sec:_heading-35": {
+      "number": "3.1.2",
+      "type": "heading",
+      "chapter": 3,
+      "bookmark": "sec:_heading-35",
+      "role": "heading_3"
+    },
+    "eq:coverage": {
+      "number": "（3-2）",
+      "type": "equation",
+      "chapter": 3,
+      "bookmark": "eq:coverage"
+    },
+    "fig:prediction-errors": {
+      "number": "图3-1",
+      "type": "figure",
+      "chapter": 3,
+      "bookmark": "fig:prediction-errors"
+    },
+    "sec:_heading-38": {
+      "number": "3.2",
+      "type": "heading",
+      "chapter": 3,
+      "bookmark": "sec:_heading-38",
+      "role": "heading_2"
+    },
+    "sec:_heading-39": {
+      "number": "3.2.1",
+      "type": "heading",
+      "chapter": 3,
+      "bookmark": "sec:_heading-39",
+      "role": "heading_3"
+    },
+    "tbl:strata-errors": {
+      "number": "表3.2",
+      "type": "table",
+      "chapter": 3,
+      "bookmark": "tbl:strata-errors"
+    },
+    "sec:_heading-41": {
+      "number": "3.2.2",
+      "type": "heading",
+      "chapter": 3,
+      "bookmark": "sec:_heading-41",
+      "role": "heading_3"
+    },
+    "sec:_heading-42": {
+      "number": "3.2.3",
+      "type": "heading",
+      "chapter": 3,
+      "bookmark": "sec:_heading-42",
+      "role": "heading_3"
+    },
+    "sec:_heading-43": {
+      "number": "3.3",
+      "type": "heading",
+      "chapter": 3,
+      "bookmark": "sec:_heading-43",
+      "role": "heading_2"
+    },
+    "sec:_heading-44": {
+      "number": "3.3.1",
+      "type": "heading",
+      "chapter": 3,
+      "bookmark": "sec:_heading-44",
+      "role": "heading_3"
+    },
+    "sec:_heading-45": {
+      "number": "3.3.2",
+      "type": "heading",
+      "chapter": 3,
+      "bookmark": "sec:_heading-45",
+      "role": "heading_3"
+    },
+    "sec:_heading-46": {
+      "number": null,
+      "type": "heading",
+      "chapter": 3,
+      "bookmark": "sec:_heading-46",
+      "role": "acknowledgments_title"
+    }
+  },
+  "references": [
+    {
+      "label": "fig:capacity-traces",
+      "bookmark": "_md2word_ref_1"
+    },
+    {
+      "label": "fig:test-split",
+      "bookmark": "_md2word_ref_2"
+    },
+    {
+      "label": "sec:validation-window",
+      "bookmark": "_md2word_ref_3"
+    },
+    {
+      "label": "tbl:cell-groups",
+      "bookmark": "_md2word_ref_4"
+    },
+    {
+      "label": "eq:retention",
+      "bookmark": "_md2word_ref_5"
+    },
+    {
+      "label": "tbl:cycle-window",
+      "bookmark": "_md2word_ref_6"
+    },
+    {
+      "label": "fig:reference-window",
+      "bookmark": "_md2word_ref_7"
+    },
+    {
+      "label": "eq:piecewise",
+      "bookmark": "_md2word_ref_8"
+    },
+    {
+      "label": "eq:mae",
+      "bookmark": "_md2word_ref_9"
+    },
+    {
+      "label": "tbl:error-summary",
+      "bookmark": "_md2word_ref_10"
+    },
+    {
+      "label": "eq:coverage",
+      "bookmark": "_md2word_ref_11"
+    },
+    {
+      "label": "tbl:strata-errors",
+      "bookmark": "_md2word_ref_12"
+    },
+    {
+      "label": "eq:piecewise",
+      "bookmark": "_md2word_ref_13"
+    },
+    {
+      "label": "tbl:error-summary",
+      "bookmark": "_md2word_ref_14"
+    },
+    {
+      "label": "tbl:strata-errors",
+      "bookmark": "_md2word_ref_15"
+    }
+  ],
+  "errors": []
+}

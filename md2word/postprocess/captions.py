@@ -2,6 +2,7 @@ from docx.oxml.ns import qn
 from docx.text.paragraph import Paragraph
 
 from .paragraphs import apply_style, bookmarked_blocks
+from .structure import insert_heading
 
 
 def apply(document, profile, targets, bookmarks):
@@ -32,4 +33,8 @@ def apply(document, profile, targets, bookmarks):
             objects[0].addprevious(caption._p)
         else:
             objects[-1].addnext(caption._p)
-        caption.paragraph_format.keep_with_next = above
+        english = target.get("caption_en")
+        caption.paragraph_format.keep_with_next = above or bool(english)
+        if english:
+            english_node = insert_heading(document, caption._p.getnext(), roles[f"{kind}_caption_en"], english)
+            Paragraph(english_node, document._body).paragraph_format.keep_with_next = above

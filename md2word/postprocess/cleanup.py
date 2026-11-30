@@ -21,6 +21,8 @@ def apply(document, targets, bookmarks, references):
         }
         if target["role"]:
             labels[label]["role"] = target["role"]
+        if "caption_number_en" in target:
+            labels[label]["caption_en"] = target.get("caption_en")
 
     keep = set(renames.values())
     for reference in references:

@@ -13,7 +13,8 @@ def apply(document, profile):
     entries = [p for p in document.paragraphs if p.style.name in ("Bibliography", style)]
     if not entries:
         return
-    insert_heading(document, entries[0]._p, roles["bibliography_title"])
+    if not profile["bibliography"].get("numbered"):
+        insert_heading(document, entries[0]._p, roles["bibliography_title"])
     for paragraph in entries:
         apply_style(paragraph, style)
         match = re.match(r"^\s*\[(\d+)]\s*", paragraph.text)

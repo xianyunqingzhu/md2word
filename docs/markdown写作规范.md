@@ -134,11 +134,7 @@ $$ {#eq:decay}
 - 文献 key 必须在 refs.bib 中存在。文献编号、上标、文末列表都由工具生成，**不要手写 [1]**。
 - refs.bib 从知网、Zotero、Google Scholar 导出 BibTeX 即可。中文文献需要有 `language = {zh}` 字段（导出时没有就补上）。
 
-## 9. 写完自查
-
-运行 `md2word build <文稿目录>`，打开 `build/检查报告.md`。"内容问题"一栏需要你修 Markdown，"工具问题"一栏交给维护工具的人。
-
-### 多篇译文
+## 9. 多篇译文
 
 每篇译文用一个按两位序号命名的 Markdown 文件。在文件最开头写以下字段，`source` 值对应 `refs.bib` 中的文献 key，摘录出处由工具生成。
 

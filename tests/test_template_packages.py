@@ -29,7 +29,8 @@ def test_package_builds_and_reports_content_issues(tmp_path, fixture, package, i
     assert result.exit_code == (2 if bad else 0), report
     assert "工具问题 0 项" in report
     if bad:
-        assert "内容问题 1 项" in report and f"| {issue} | {detail} |" in report
+        assert "内容问题 1 项" in report and f"| {issue}（{detail}） |" in report
+        assert "- [ ] " in report and ".md:" in report
         return
 
     doc = Document(folder / "build/_stage2.docx")

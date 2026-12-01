@@ -1,12 +1,14 @@
 import re
 from io import BytesIO
+from math import ceil
 
 from docx.oxml.ns import qn
 from lxml import etree
 from PIL import Image
 
+from ..postprocess.images import FIGURE_DESCRIPTION_PREFIX
 from .formatting import _attributes, _on, _value
-from .report import Problem
+from .lint import ENGLISH_CAPTION_FIX
 
 
 def _tag(node):
@@ -172,7 +174,7 @@ def numbering(manuscript, manifest):
                     number = manuscript.profile["caption"][f"{kind}_en"].format(chapter=chapter, n=counts[kind])
                     check(english.where, "英文题注编号", english.text.startswith(number + separator), True)
                 elif not manifest:
-                    manuscript.report.content.append(Problem(info.where, "缺少英文题注", actual, "添加 en 属性"))
+                    manuscript.report.add_content(None, "缺少英文题注", actual, ENGLISH_CAPTION_FIX, context=info.where)
     check("参考文献", "首次引用顺序", _numbers_in_order(manuscript, len(bib)), bib)
     manuscript.report.statistics.update({
         "章节数": chapters, "图片数": len(manuscript.document.inline_shapes),
@@ -216,6 +218,18 @@ def image_dpi(manuscript):
         width, height = inline.extent.cx.inches, inline.extent.cy.inches
         dpi = min(px_width / width, px_height / height) if width and height else 0
         if dpi < threshold:
-            manuscript.report.content.append(Problem(f"第 {i} 张图片", "图片 DPI 偏低", round(dpi, 1), f"至少 {threshold}"))
+            properties = inline.find(qn("wp:docPr"))
+            positions = ()
+            if properties is not None:
+                description = properties.get("descr", "")
+                label = description.removeprefix(FIGURE_DESCRIPTION_PREFIX)
+                positions = manuscript.locations.labels.get(label, ())
+                if len(positions) != 1:
+                    positions = manuscript.locations.images.get(properties.get("title") or description, ())
+            position = positions[0] if len(positions) == 1 else None
+            fix = (f"把图链接换成同一张至少 {ceil(width * threshold)} × {ceil(height * threshold)} 像素的原图，保留标签。"
+                   if width and height else "把图链接换成同一张有正常像素尺寸的原图，保留标签。")
+            manuscript.report.add_content(position, "图片 DPI 偏低", f"{dpi:.1f}，要求至少 {threshold}", fix,
+                                            context=f"第 {i} 张图片")
         else:
             manuscript.report.passed += 1

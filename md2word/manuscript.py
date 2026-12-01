@@ -121,7 +121,7 @@ def create_manuscript(folder: Path, template: str) -> Path:
         staging = Path(temporary) / "manuscript"
         (staging / "img").mkdir(parents=True)
         for filename, text in files.items():
-            (staging / filename).write_text(text, encoding="utf-8")
+            (staging / filename).write_text(text, encoding="utf-8", newline="\n")
         if folder.is_dir():
             folder.rmdir()
         staging.rename(folder)

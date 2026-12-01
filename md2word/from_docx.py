@@ -18,9 +18,11 @@ from lxml import etree
 from PIL import Image
 
 from .bibliography import render_bibliography
+from .check.report import Issue, content_section
 from .manuscript import HEADING_NUMBER
 from .pandoc import plain_text as _text, run_pandoc
 from .revisions import accepted_docx
+from .timing import record_size, step
 
 _Node = dict[str, Any]
 _DASH = "-‐‑‒–—−－"
@@ -54,6 +56,7 @@ _ABSTRACT_PARTS = ("abstract", "keywords", "abstract-en", "keywords-en")
 _INLINE_GROUPS = {"Emph", "Strong", "Superscript", "Subscript"}
 _HTML_OBJECT = re.compile(r"(?ms)^<(figure|table)\b[^>]*>.*?^</\1>[ \t]*$")
 _IMPORT_MATH = Path(__file__).with_name("filters") / "import-math.lua"
+_CITATION_FIX = "在原稿参考文献里查这个编号，把对应文献导入 `refs.bib`，再把这里改为 `[@实际key]`。"
 
 
 @dataclass
@@ -392,11 +395,13 @@ def _read_markdown(markdown: str, work: Path) -> dict:
         return f"<!--{key}-->"
 
     markdown = _HTML_OBJECT.sub(detach, markdown)
-    ast = json.loads(run_pandoc("-f", "markdown", "-t", "json", source=markdown, cwd=work))
+    with step("Pandoc 读取 Markdown"):
+        ast = json.loads(run_pandoc("-f", "markdown", "-t", "json", source=markdown, cwd=work))
     if not fragments:
         return ast
     source = "\n".join(f'<div id="{key}">\n{fragment}\n</div>' for key, fragment in fragments.items())
-    html = json.loads(run_pandoc("-f", "html", "-t", "json", source=source, cwd=work))
+    with step("Pandoc 读取 HTML"):
+        html = json.loads(run_pandoc("-f", "html", "-t", "json", source=source, cwd=work))
     restored = {block["c"][0][0]: block["c"][1] for block in html["blocks"] if block["t"] == "Div"}
 
     def expand(blocks: list[_Node]):
@@ -460,12 +465,12 @@ class _Import:
         self.objects: dict[tuple[str, str], dict[int, str | None]] = {}
         self.counts: Counter[tuple[str, int]] = Counter()
         self.labels: set[str] = set()
-        self.messages: list[str] = []
-        self.issues: list[tuple[str, int, str]] = []
+        self.messages: list[tuple[str, str]] = []
+        self.issues: list[Issue] = []
 
-    def marker(self, message: str) -> str:
+    def marker(self, message: str, fix: str) -> str:
         # 将临时标记随内容交给 Pandoc，以成稿中的实际行号定位问题。
-        self.messages.append(message)
+        self.messages.append((message, fix))
         return f"\ue000{len(self.messages) - 1}\ue001"
 
     def label(self, kind: str, chapter: int, number: str, *, explicit: str = "") -> tuple[str, int, str]:
@@ -481,7 +486,8 @@ class _Import:
         chapters = self.objects.setdefault((kind, number), {})
         if chapter in chapters:
             chapters[chapter] = None
-            marker = self.marker(f"{kind} 编号 {number} 重复，相关引用需人工核对。")
+            marker = self.marker(f"原稿 {kind} 编号 {number} 重复",
+                                 f"对照原稿确定指向此处的引用，把它们改为 `[@{label}]`。")
         else:
             chapters[chapter] = label
             marker = ""
@@ -513,17 +519,19 @@ class _Import:
             label, _, marker = self.label("sec", chapter.number, number, explicit=existing)
             block["c"] = [level, [label, [], []], [_node("Str", title + marker)]]
 
+    @step("导出图片", combine=True)
     def image(self, image: _Node, chapter: int, number: str, caption: str, *, embedded: bool = False) -> _Node:
         label, serial, marker = self.label("fig", chapter, number)
         _, alt, (location, _) = image["c"]
         caption = caption or _text(alt).strip()
         if not caption or caption.lower() in {"image", "picture", "图片"}:
             caption = "图片"
-            marker += self.marker("无法识别图片的题注。")
+            marker += self.marker("无法识别图片的题注", "查看原稿对应图，把图名填入图片链接的方括号内，保留链接和标签。")
         caption = re.sub(r"([\\\[\]])", r"\\\1", caption)
         source = (self.work / Path(PurePosixPath(unquote(location)))).resolve()
         if not source.is_relative_to(self.work / "extracted") or not source.is_file():
-            marker += self.marker(f"找不到 Word 中的图片 {location}。")
+            marker += self.marker(f"找不到 Word 中的图片 {location}",
+                                  f"从原稿导出对应图片到 `img/`，把这一行改成图片链接并补 `{{#{label}}}`。")
             return _node("Str", caption + marker) if embedded else _paragraph(caption + marker)
         directory = self.output / "img"
         suffix = source.suffix.lower()
@@ -543,10 +551,12 @@ class _Import:
                 extension = suffix if re.fullmatch(r"\.[a-z0-9]+", suffix) else ".bin"
                 destination = directory / (base + extension)
                 shutil.copyfile(source, destination)
-                marker += self.marker(f"图片格式 {extension} 需人工转换。")
+                marker += self.marker(f"图片格式 {extension} 需人工转换",
+                                      f"从原稿把该图片导出为 `img/{base}.png`，本行改为图片链接 `![图名](img/{base}.png){{#{label}}}`。")
                 return _raw(f"[{caption}](img/{destination.name}){marker}", inline=embedded)
         if embedded:
-            marker += self.marker("图片位于列表、表格或注释中，已保存为链接，需人工调整位置。")
+            marker += self.marker("图片位于列表、表格或注释中，已保存为链接",
+                                  f"把图片链接移到当前列表、表格或注释之后。单独成段写 `![图名](img/{destination.name}){{#{label}}}`。")
             return _raw(f"[{caption}](img/{destination.name}){marker}", inline=True)
         return _raw(f"![{caption}](img/{destination.name}){{#{label}}}{marker}")
 
@@ -573,7 +583,9 @@ class _Import:
                 else:
                     text = _text(block).strip()
                     if not text.endswith(("。", ".", "？", "！", "?", "!")):
-                        marker = self.marker(f"无法识别题注所对应的对象「{text}」。")
+                        fix = ("找到原稿对应图片，把该行图名移入图片链接的方括号。" if caption[0] == "fig"
+                               else "找到原稿对应表格，把该行移到表格上方并写成 `: 表名 {#tbl:唯一短名}`。")
+                        marker = self.marker(f"无法识别题注所对应的对象「{text}」", fix)
                         blocks[index] = _raw(text + marker)
         restored = []
         for index, block in enumerate(blocks):
@@ -602,7 +614,7 @@ class _Import:
                 label, _, marker = self.label("tbl", chapter.number, number)
                 if not caption:
                     caption = "表格"
-                    marker += self.marker("无法识别表格的题注。")
+                    marker += self.marker("无法识别表格的题注", "查看原稿对应表，把 `: ` 后的临时表名换成原标题，保留标签。")
                 restored.append(_raw(f": {caption} {{#{label}}}{marker}"))
                 _pipe_table(block)
                 restored.append(block)
@@ -696,7 +708,11 @@ class _Import:
             if replacement:
                 yield _raw(replacement, inline=True)
             else:
-                marker = "" if kind == "bare_eq" else self.marker(f"对不上的引用「{match[0]}」。")
+                marker = ""
+                if kind != "bare_eq":
+                    fix = (_CITATION_FIX if kind == "cite"
+                           else "在原稿中找到该编号对应的对象，把这里的手写编号替换为 `[@实际标签]`。")
+                    marker = self.marker(f"对不上的引用「{match[0]}」", fix)
                 yield _node("Str", match[0] + marker)
             start = match.end()
         if start < len(text):
@@ -736,7 +752,7 @@ class _Import:
                         normalized.append(_raw(citation, inline=True))
                         continue
                     normalized.append(inline)
-                    normalized.append(_node("Str", self.marker(f"对不上的上标引用「{superscript}」。")))
+                    normalized.append(_node("Str", self.marker(f"对不上的上标引用「{superscript}」", _CITATION_FIX)))
                     continue
             if kind in _INLINE_GROUPS:
                 inline["c"] = self.inlines(content, chapter)
@@ -776,16 +792,30 @@ class _Import:
     def write(self, chapter: _Chapter, api_version: list[int]) -> None:
         self.rewrite(chapter.blocks, chapter.number)
         ast = {"pandoc-api-version": api_version, "meta": {}, "blocks": chapter.blocks}
-        markdown = run_pandoc(
-            "-f", "json", "-t", "markdown-grid_tables-multiline_tables-simple_tables",
-            "--wrap=none", "--markdown-headings=atx", source=json.dumps(ast, ensure_ascii=False),
-        ).strip()
+        with step("Pandoc 输出 Markdown", combine=True):
+            markdown = run_pandoc(
+                "-f", "json", "-t", "markdown-grid_tables-multiline_tables-simple_tables",
+                "--wrap=none", "--markdown-headings=atx", source=json.dumps(ast, ensure_ascii=False),
+            ).strip()
         lines = []
         for number, line in enumerate(markdown.splitlines(), start=1):
             for marker in re.findall(r"\ue000(\d+)\ue001", line):
-                self.issues.append((chapter.file, number, self.messages[int(marker)]))
+                message, fix = self.messages[int(marker)]
+                self.issues.append(Issue(chapter.file, number, message, "", fix))
             lines.append(re.sub(r"\ue000\d+\ue001", "", line).rstrip())
-        (self.output / chapter.file).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (self.output / chapter.file).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def _import_size(chapters, references, images):
+    blocks = [chapter.blocks for chapter in chapters]
+    return {
+        "段落数": sum(1 for kind in ("Para", "Plain", "Header") for _ in _walk(blocks, kind)),
+        "图片数": sum(path.is_file() for path in images.iterdir()),
+        "表格数": sum(1 for _ in _walk(blocks, "Table")),
+        "公式数": (sum(block["c"][1].startswith("$$\n") for block in _walk(blocks, "RawBlock"))
+                + sum(math["c"][0]["t"] == "DisplayMath" for math in _walk(blocks, "Math"))),
+        "参考文献数": len(references),
+    }
 
 
 def convert(source: Path, output: Path) -> int:
@@ -799,35 +829,52 @@ def convert(source: Path, output: Path) -> int:
     with TemporaryDirectory(prefix="md2word-import-", dir=output.parent) as working:
         work = Path(working).resolve()
         cleaned = work / "accepted.docx"
-        try:
-            properties = accepted_docx(source, cleaned)
-        except (BadZipFile, etree.XMLSyntaxError) as error:
-            raise ValueError(f"无法读取 Word 文档 {source}。") from error
-        crop_warnings = _preserve_crops(cleaned)
-        markdown = run_pandoc(
-            cleaned, "-f", "docx+styles", "-t", "markdown", "--standalone", "--wrap=none",
-            "--markdown-headings=atx", "--extract-media=extracted", "--lua-filter", _IMPORT_MATH, cwd=work,
-        )
-        ast = _read_markdown(markdown, work)
-        meta, chapters, reference_blocks = _split(ast, properties, source.stem)
-        references = _bibliography_entries(reference_blocks)
+        with step("接受修订"):
+            try:
+                properties = accepted_docx(source, cleaned)
+            except (BadZipFile, etree.XMLSyntaxError) as error:
+                raise ValueError(f"无法读取 Word 文档 {source}。") from error
+        with step("保留图片裁剪"):
+            crop_warnings = _preserve_crops(cleaned)
+        with step("Pandoc 转换 DOCX"):
+            markdown = run_pandoc(
+                cleaned, "-f", "docx+styles", "-t", "markdown", "--standalone", "--wrap=none",
+                "--markdown-headings=atx", "--extract-media=extracted", "--lua-filter", _IMPORT_MATH, cwd=work,
+            )
+        with step("规范化 Markdown"):
+            ast = _read_markdown(markdown, work)
+        with step("拆分章节"):
+            meta, chapters, reference_blocks = _split(ast, properties, source.stem)
+            references = _bibliography_entries(reference_blocks)
         staging = work / "output"
         (staging / "img").mkdir(parents=True)
         importer = _Import(work, staging, references)
-        for chapter in chapters:
-            importer.headings(chapter)
-            importer.restore_objects(chapter)
-        for chapter in chapters:
-            importer.write(chapter, ast["pandoc-api-version"])
-        bibliography, entries = render_bibliography(references)
-        (staging / "refs.bib").write_text(bibliography, encoding="utf-8")
-        (staging / "meta.yaml").write_text(yaml.safe_dump(meta, allow_unicode=True, sort_keys=False), encoding="utf-8")
-        importer.issues.extend(("refs.bib", line, description) for line, description in entries)
-        importer.issues.extend((source.name, 0, description) for description in crop_warnings)
-        report = ["# 反向转换报告", "", f"待人工核对 {len(importer.issues)} 项。", ""]
-        report.extend(f"- `{file}:{line}` {message}" for file, line, message in importer.issues)
-        (staging / "from-docx报告.md").write_text("\n".join(report) + "\n", encoding="utf-8")
-        if output.is_dir():
-            output.rmdir()
-        staging.rename(output)
+        with step("规范化标题、题注和公式"):
+            for chapter in chapters:
+                importer.headings(chapter)
+                importer.restore_objects(chapter)
+        with step("写出各章 Markdown"):
+            for chapter in chapters:
+                importer.write(chapter, ast["pandoc-api-version"])
+        with step("写文稿元数据和参考文献"):
+            bibliography, entries = render_bibliography(references)
+            (staging / "refs.bib").write_text(bibliography, encoding="utf-8", newline="\n")
+            (staging / "meta.yaml").write_text(
+                yaml.safe_dump(meta, allow_unicode=True, sort_keys=False), encoding="utf-8", newline="\n",
+            )
+        with step("写 from-docx 报告"):
+            for line, number in entries:
+                importer.issues.append(Issue("refs.bib", line, f"文献 [{number}] 无法拆分，原文已存入 note", "",
+                                             f"用 `note` 中的原文核对并补全 BibTeX 字段，保留 key `ref{number}`，核对完成后删掉 `TODO` 行。"))
+            for message in crop_warnings:
+                importer.issues.append(Issue(source.name, 0, message, "",
+                                             "从原 Word 导出该图的可见区域为 PNG，用它替换转写目录中 `img/` 下的对应图片。"))
+            report = [f"待人工核对 {len(importer.issues)} 项。", "", *content_section(importer.issues),
+                      "", "## 统计", "", f"- Markdown 文件数 {len(chapters)}", f"- 参考文献数 {len(references)}"]
+            (staging / "from-docx报告.md").write_text("\n".join(report) + "\n", encoding="utf-8", newline="\n")
+        record_size(lambda: _import_size(chapters, references, staging / "img"))
+        with step("放置转写文稿"):
+            if output.is_dir():
+                output.rmdir()
+            staging.rename(output)
     return len(importer.issues)

@@ -7,7 +7,7 @@ from docx.shared import Emu
 from md2word.sync_sizes import sync
 
 
-def test_writes_only_width_bytes_in_the_real_figure(tmp_path):
+def test_writes_width_only_in_the_real_figure_and_normalizes_line_endings(tmp_path):
     fixture = Path(__file__).parent / "fixtures" / "demo-thesis"
     (tmp_path / "meta.yaml").write_bytes((fixture / "meta.yaml").read_bytes())
     manuscript = tmp_path / "01-绪论.md"
@@ -31,4 +31,4 @@ def test_writes_only_width_bytes_in_the_real_figure(tmp_path):
     changes, unmatched = sync(edited, tmp_path)
     assert not unmatched and len(changes) == 1
     assert (changes[0].line, changes[0].old, changes[0].new) == (7, "72%", "65%")
-    assert manuscript.read_bytes() == before.replace(b"width='72%'", b"width='65%'")
+    assert manuscript.read_bytes() == before.replace(b"width='72%'", b"width='65%'").replace(b"\r\n", b"\n")

@@ -1,3 +1,4 @@
+import json
 import re
 from collections import Counter
 from pathlib import Path
@@ -17,6 +18,7 @@ from md2word.cli import app
 from md2word.manuscript import manuscript_files
 from md2word.pandoc import run_pandoc
 from md2word.revisions import accepted_docx
+from md2word.timing import TIMING_FILE
 
 FIXTURES = Path(__file__).parent / "fixtures"
 DEMO = FIXTURES / "demo-thesis"
@@ -166,15 +168,20 @@ def test_lint_reports_only_the_five_fixture_errors():
     runner = CliRunner()
     good = runner.invoke(app, ["lint", str(DEMO)])
     assert good.exit_code == 0, good.output
-    assert "内容问题 0 项" in good.output
+    assert good.output.startswith("md2word: 通过 | 内容问题 0 | ")
+    assert len(good.output.splitlines()) == 1
     bad = runner.invoke(app, ["lint", str(FIXTURES / "demo-thesis-bad")])
     assert bad.exit_code == 2, bad.output
+    assert bad.output.startswith("md2word: 内容问题 | 内容问题 5 | ")
+    assert len(bad.output.splitlines()) == 1
     issues = lint(FIXTURES / "demo-thesis-bad")
     assert Counter(issue.kind for issue in issues) == {
         "未定义的引用": 1, "bib 中不存在的 key": 1, "没有标签的图": 1,
         "关键词数量不符": 1, "手写的标题编号": 1,
     }
-    assert all(f"{issue.file}:{issue.line}" in bad.output for issue in issues)
+    detailed = runner.invoke(app, ["lint", str(FIXTURES / "demo-thesis-bad"), "--verbose"])
+    assert detailed.exit_code == 2, detailed.output
+    assert all(issue.markdown() in detailed.output for issue in issues)
 
 
 def test_demo_image_resolution_and_long_table():
@@ -191,8 +198,21 @@ def test_docx_roundtrip_reconstructs_manuscript(revised_demo, tmp_path):
     original = revised_demo.read_bytes()
     result = CliRunner().invoke(app, ["from-docx", str(revised_demo), "--out", str(output)])
     assert result.exit_code == 0, result.output
+    assert result.output.startswith("md2word: 已转写 | 内容问题 0 | 文稿 ")
+    assert len(result.output.splitlines()) == 1
     assert revised_demo.read_bytes() == original
-    assert _counts(output) == _counts(DEMO)
+    counts = _counts(output)
+    assert counts == _counts(DEMO)
+    timing = json.loads((output / TIMING_FILE).read_bytes())
+    assert not timing["warnings"]
+    assert {"接受修订", "Pandoc 转换 DOCX", "规范化 Markdown", "拆分章节", "导出图片", "写 from-docx 报告"} <= {
+        row["name"] for row in timing["steps"]
+    }
+    assert timing["size"] == {
+        "段落数": timing["size"]["段落数"], "图片数": counts["figures"], "表格数": counts["tables"],
+        "公式数": counts["equations"], "参考文献数": counts["bibliography"], "PDF 页数": None,
+    }
+    assert timing["size"]["段落数"] > 0
     assert not lint(output)
     assert {path.name for path in manuscript_files(output)} == {path.name for path in manuscript_files(DEMO)}
     assert sorted(path.name for path in (output / "img").iterdir()) == [
@@ -236,8 +256,12 @@ def test_conversion_reports_unmatched_content_with_locations(tmp_path):
 
     result = CliRunner().invoke(app, ["from-docx", str(source), "--out", str(output)])
     assert result.exit_code == 0, result.output
+    assert result.output.startswith("md2word: 已转写 | 内容问题 4 | 文稿 ")
+    assert len(result.output.splitlines()) == 1
     report = (output / "from-docx报告.md").read_text(encoding="utf-8")
-    assert "待人工核对 4 项" in report
+    assert "待人工核对 4 项" in report.splitlines()[0]
+    assert len([line for line in report.splitlines() if line.startswith("- [ ] ")]) == 4
+    assert report.index("## 统计") > report.index("## 内容问题")
     meta = yaml.safe_load((output / "meta.yaml").read_text(encoding="utf-8"))
     assert meta["title"] == "复核样稿" and meta["author"] == "试读文档作者"
     chapter = (output / "01-正文.md").read_text(encoding="utf-8")
@@ -246,8 +270,8 @@ def test_conversion_reports_unmatched_content_with_locations(tmp_path):
     assert any("引用仍待核对" in line and "图9-1" in line for line in chapter.splitlines())
     for number, line in enumerate(chapter.splitlines(), start=1):
         if "引用仍待核对" in line or "未对应的题注" in line:
-            assert f"`01-正文.md:{number}`" in report
-    assert "`refs.bib:1`" in report
+            assert f"- [ ] 01-正文.md:{number} | " in report
+    assert "- [ ] refs.bib:1 | " in report and "保留 key `ref1`" in report
     bib = (output / "refs.bib").read_text(encoding="utf-8")
     assert "% TODO 需人工核对" in bib
     assert "note = {只有半条旧记录}" in bib
@@ -313,8 +337,9 @@ def test_manual_contents_recovers_bookmarked_chapters(tmp_path):
     doc.save(source)
 
     folder = tmp_path / "文稿"
-    result = CliRunner().invoke(app, ["from-docx", str(source), "--out", str(folder)])
+    result = CliRunner().invoke(app, ["from-docx", str(source), "--out", str(folder), "--verbose"])
     assert result.exit_code == 0, result.output
+    assert "待人工核对" in result.output and "整条命令总耗时" in result.output
     for index, title in enumerate(titles, 1):
         chapter = (folder / f"{index:02d}-{title}.md").read_text(encoding="utf-8")
         assert chapter.startswith(f"# {title}")

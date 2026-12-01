@@ -19,6 +19,7 @@ from md2word.cli import app
 from md2word.fields import fields
 from md2word.from_docx import convert
 from md2word.ooxml import add, element
+from md2word.timing import TIMING_FILE
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -42,6 +43,10 @@ def demo(tmp_path_factory):
     folder = _copy_fixture("demo-thesis", tmp_path_factory.mktemp("build") / "待排版 文稿")
     result = CliRunner().invoke(app, ["build", str(folder)])
     assert result.exit_code == 0, result.output
+    assert result.output.startswith("md2word: 通过 | 工具问题 0 | 内容问题 0 | 成稿 ")
+    assert len(result.output.splitlines()) == 1
+    artifact = result.output.split(" | 成稿 ", 1)[1].split(" | 报告 ", 1)[0]
+    assert Path(artifact).is_file() and Path(artifact).name != "_stage2.docx"
     document, data = _read_build(folder)
     profile = yaml.safe_load(PROFILE_PATH.read_text(encoding="utf-8"))
     return document, data, folder, profile
@@ -69,6 +74,27 @@ def test_thesis_matches_baseline(demo):
                         node.text = None
                 data = etree.tostring(root)
             assert sha256(data).hexdigest() == fingerprint, name
+
+
+def test_build_records_step_timings_and_size(demo):
+    _, _, folder, _ = demo
+    output = folder / "build"
+    timing = json.loads((output / TIMING_FILE).read_bytes())
+    steps = {row["name"]: row for row in timing["steps"]}
+    assert timing["total_seconds"] > 0
+    assert not timing["warnings"]
+    assert steps["Pandoc 调用"]["depth"] == 0
+    for name in ("structure", "headings", "tables", "captions", "equations", "citations", "references", "images", "cleanup",
+                 "解析 DOCX 实际格式", "逐项比对段落和文字", "结构检查", "编号检查", "PDF 检查", "写检查报告"):
+        assert steps[name]["depth"] == 1 and steps[name]["seconds"] >= 0
+    size = timing["size"]
+    assert all(value > 0 for value in size.values())
+    assert size["PDF 页数"] == len(list((output / "pages").glob("page-*.png")))
+    assert steps["PDF 渲染为 PNG"]["detail"] == f"{size['PDF 页数']} 页"
+    if "LibreOffice 回退导出 PDF" not in steps:
+        for name in ("启动 Word 进程", "打开 Word 文档", "Fields.Update 第 1 轮", "Fields.Update 第 2 轮",
+                     "TablesOfContents.Update", "Word 保存 DOCX", "Word 导出 PDF", "关闭 Word 文档", "退出 Word"):
+            assert steps[name]["depth"] == 2 and steps[name]["seconds"] >= 0
 
 
 def test_build_sections_and_fields(demo):
@@ -229,8 +255,15 @@ def test_build_bad_manuscript_preserves_visible_undefined_reference(tmp_path):
     folder = _copy_fixture("demo-thesis-bad", tmp_path / "有内容问题的文稿")
     result = CliRunner().invoke(app, ["build", str(folder)])
     assert result.exit_code == 2, result.output
+    assert len(result.output.splitlines()) == 1
+    assert result.output.startswith("md2word: 内容问题 | 工具问题 0 | 内容问题 5 | 成稿 ")
     report = (folder / "build" / "检查报告.md").read_text(encoding="utf-8")
-    assert "工具问题 0 项" in report and "内容问题 5 项" in report
+    assert "工具问题 0 项" in report.splitlines()[0] and "内容问题 5 项" in report.splitlines()[0]
+    assert report.index("## 统计") > report.index("## 未能自动验证")
+    rows = [line for line in report.splitlines() if line.startswith("- [ ] ")]
+    assert len(rows) == 5
+    assert all(re.match(r"- \[ \] .+\.md:[1-9]\d* \| .+ \| .+", row) for row in rows)
+    assert any("给对应标题加 `{#sec:missing-window}`" in row for row in rows)
     for problem in ("关键词数量不符", "未定义的引用", "bib 中不存在的 key", "没有标签的图", "手写的标题编号"):
         assert problem in report
     document, data = _read_build(folder)
@@ -294,6 +327,7 @@ def test_saved_word_fields_and_checks(demo, tmp_path):
                                       "--crossref", str(output / "crossref.json")])
     assert result.exit_code == 1, result.output
     assert "工具问题 2 项" in result.output
+    assert "解析 DOCX 实际格式" in result.output and "整条命令总耗时" in result.output
     assert body.text[:20] in result.output
     assert f"| 字号（磅） | 11.0 | {profile['roles']['body']['size_pt']} |" in result.output
     assert "| 第 1 张表格 | 表格边框 insideV | single 1 磅 | 无 |" in result.output
@@ -318,7 +352,7 @@ def test_sync_sizes_round_trip(demo, tmp_path):
     runner = CliRunner()
     original = output_docx(built)
     unchanged = runner.invoke(app, ["sync-sizes", str(original), str(folder), "--dry-run"])
-    assert unchanged.exit_code == 0 and "预览 0 处" in unchanged.output, unchanged.output
+    assert unchanged.exit_code == 0 and "预览 | 图片宽度变更 0 | 未匹配 0" in unchanged.output, unchanged.output
 
     edited = Document(original)
     section = edited.sections[-1]
@@ -342,17 +376,18 @@ def test_sync_sizes_round_trip(demo, tmp_path):
     edited.save(adjusted)
 
     args = ["sync-sizes", str(adjusted), str(folder)]
-    preview = runner.invoke(app, [*args, "--dry-run"])
+    preview = runner.invoke(app, [*args, "--dry-run", "--verbose"])
     assert preview.exit_code == 0 and "预览 2 处" in preview.output, preview.output
     assert {path.name: path.read_bytes() for path in folder.glob("*.md")} == originals
     written = runner.invoke(app, args)
-    assert written.exit_code == 0 and "已写回 2 处" in written.output, written.output
+    assert written.exit_code == 0 and "已写回 | 图片宽度变更 2 | 未匹配 1" in written.output, written.output
+    assert len(written.output.splitlines()) == 1
     for line in (
         "fig:test-split  72% → 50%  01-绪论.md:62",
         "fig:reference-window  65% → 95%  02-分段模型与验证方案.md:91",
         "第 1 张图", "请在 Markdown 中补上图片",
     ):
-        assert line in written.output and line in preview.output
+        assert line in preview.output
 
     expected = originals.copy()
     expected["01-绪论.md"] = expected["01-绪论.md"].replace(b"width=72%", b"width=50%")
@@ -364,10 +399,11 @@ def test_sync_sizes_round_trip(demo, tmp_path):
     assert len([line for line in diff if line.startswith(b"+![")]) == 2
     assert len([line for line in diff if line.startswith(b"-![")]) == 2
     repeated = runner.invoke(app, args)
-    assert repeated.exit_code == 0 and "已写回 0 处" in repeated.output, repeated.output
+    assert repeated.exit_code == 0 and "已写回 | 图片宽度变更 0 | 未匹配 1" in repeated.output, repeated.output
 
-    rebuilt = runner.invoke(app, ["build", str(folder)])
+    rebuilt = runner.invoke(app, ["build", str(folder), "--verbose"])
     assert rebuilt.exit_code == 0, rebuilt.output
+    assert "检查报告" in rebuilt.output and "整条命令总耗时" in rebuilt.output
     pictures = pictures_by_label(Document(output_docx(folder)))
     for label, width in wanted.items():
         assert pictures[label].width == pytest.approx(width, abs=Twips(1))

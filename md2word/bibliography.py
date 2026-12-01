@@ -80,13 +80,13 @@ def _fields(original: str) -> tuple[str, dict[str, str]] | None:
     return entry_type, fields
 
 
-def render_bibliography(entries: dict[int, str]) -> tuple[str, list[tuple[int, str]]]:
+def render_bibliography(entries: dict[int, str]) -> tuple[str, list[tuple[int, int]]]:
     lines = []
     issues = []
     for number, original in entries.items():
         parsed = _fields(original)
         if parsed is None:
-            issues.append((len(lines) + 1, f"文献 [{number}] 需人工核对，原文已存入 note。"))
+            issues.append((len(lines) + 1, number))
             lines.append("% TODO 需人工核对")
             parsed = "misc", {"note": original}
         entry_type, fields = parsed

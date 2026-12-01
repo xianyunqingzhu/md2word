@@ -5,6 +5,8 @@ from collections import defaultdict, deque
 import pymupdf
 from docx.oxml.ns import qn
 
+from ..timing import step
+
 
 def _compact(text):
     return "".join(unicodedata.normalize("NFKC", text).split())
@@ -215,42 +217,46 @@ def _equation_numbers(manuscript, pdf, clips):
 
 
 def inspect(path, manuscript, entries, *, updated, pages_dir=None):
-    try:
-        pdf = pymupdf.open(path)
-    except (RuntimeError, ValueError) as error:
-        raise ValueError(f"无法读取 PDF {path}。{error}") from error
+    with step("PDF 检查", combine=True):
+        try:
+            pdf = pymupdf.open(path)
+        except (RuntimeError, ValueError) as error:
+            raise ValueError(f"无法读取 PDF {path}。{error}") from error
     with pdf:
         if pages_dir is not None:
             pages_dir.mkdir()
         report = manuscript.report
-        report.statistics["PDF 页数"] = len(pdf)
+        page_count = report.statistics["PDF 页数"] = len(pdf)
         layout = manuscript.profile["page"]
         factor = 72 / 2.54
         clips, body = [], []
         for index, page in enumerate(pdf, 1):
             if pages_dir is not None:
-                page.get_pixmap(dpi=110, alpha=False).save(pages_dir / f"page-{index:03}.png")
-            clip = pymupdf.Rect(0, layout["top_cm"] * factor - 1, page.rect.width,
-                                page.rect.height - layout["bottom_cm"] * factor + 1)
-            clips.append(clip)
-            text = _compact(page.get_text(clip=clip, sort=True))
-            body.append(text)
-            visible = bool(text) or any(pymupdf.Rect(image["bbox"]).intersects(clip) for image in page.get_image_info())
-            if not visible:
-                visible = any(drawing["rect"].intersects(clip) for drawing in page.get_drawings())
-            report.check(f"PDF 第 {index} 页", "空白页", not visible, False)
-        headings = _heading_pages(pdf, manuscript, body, clips)
-        if updated:
-            sections = _section_pages(manuscript, body, headings)
-            labels = _page_numbers(pdf, manuscript, clips, sections)
-            if manuscript.has_toc:
-                _toc(pdf, manuscript, entries, headings, labels, sections, clips)
-            for info in manuscript.body_headings:
-                if manuscript.roles[info.role]["page_break_before"]:
-                    page = headings.get(info.paragraph._p)
-                    report.check(info.where, "标题在 PDF 页首",
-                                 page is not None and body[page].startswith(_compact(info.text)), True)
-        _equation_numbers(manuscript, pdf, clips)
-        # PDF 的绘制顺序按单元格保留多行文字。按坐标排序会交错相邻单元格的内容。
-        if not manuscript.profile["table"]["allow_split"]:
-            _tables(manuscript, [_compact(page.get_text(clip=clip)) for page, clip in zip(pdf, clips, strict=True)])
+                with step("PDF 渲染为 PNG", detail=f"{page_count} 页", combine=True):
+                    page.get_pixmap(dpi=110, alpha=False).save(pages_dir / f"page-{index:03}.png")
+            with step("PDF 检查", combine=True):
+                clip = pymupdf.Rect(0, layout["top_cm"] * factor - 1, page.rect.width,
+                                    page.rect.height - layout["bottom_cm"] * factor + 1)
+                clips.append(clip)
+                text = _compact(page.get_text(clip=clip, sort=True))
+                body.append(text)
+                visible = bool(text) or any(pymupdf.Rect(image["bbox"]).intersects(clip) for image in page.get_image_info())
+                if not visible:
+                    visible = any(drawing["rect"].intersects(clip) for drawing in page.get_drawings())
+                report.check(f"PDF 第 {index} 页", "空白页", not visible, False)
+        with step("PDF 检查", combine=True):
+            headings = _heading_pages(pdf, manuscript, body, clips)
+            if updated:
+                sections = _section_pages(manuscript, body, headings)
+                labels = _page_numbers(pdf, manuscript, clips, sections)
+                if manuscript.has_toc:
+                    _toc(pdf, manuscript, entries, headings, labels, sections, clips)
+                for info in manuscript.body_headings:
+                    if manuscript.roles[info.role]["page_break_before"]:
+                        page = headings.get(info.paragraph._p)
+                        report.check(info.where, "标题在 PDF 页首",
+                                     page is not None and body[page].startswith(_compact(info.text)), True)
+            _equation_numbers(manuscript, pdf, clips)
+            # PDF 的绘制顺序按单元格保留多行文字。按坐标排序会交错相邻单元格的内容。
+            if not manuscript.profile["table"]["allow_split"]:
+                _tables(manuscript, [_compact(page.get_text(clip=clip)) for page, clip in zip(pdf, clips, strict=True)])

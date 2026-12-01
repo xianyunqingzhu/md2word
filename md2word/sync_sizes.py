@@ -189,7 +189,8 @@ def sync(docx: Path, folder: Path, *, dry_run: bool = False) -> tuple[list[Chang
                 content = originals[path]
                 for start, end, replacement in sorted(replacements, reverse=True):
                     content = content[:start] + replacement + content[end:]
-                (staged / path.name).write_bytes(content)
+                normalized = content.decode("utf-8").replace("\r\n", "\n")
+                (staged / path.name).write_text(normalized, encoding="utf-8", newline="\n")
             for path in sorted(edits):
                 if path.read_bytes() != originals[path]:
                     raise OSError(f"{path} 在同步期间被修改，无法写入。")

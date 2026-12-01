@@ -10,9 +10,9 @@ from ..ooxml import element
 from ..postprocess.equations import number_space_pt
 from ..postprocess.structure import header_text, meta_lines
 from ..templates import division_role, matter_blocks, section_rules
+from ..timing import step
 from .formatting import Formatting, _attributes
-from .lint import chapter_issues
-from .report import Problem
+from .lint import SourceLocations, chapter_fix, chapter_issues
 
 
 PARAGRAPH_FIELDS = {
@@ -37,11 +37,12 @@ class ParagraphInfo:
 
 
 class Manuscript:
-    def __init__(self, document, profile, report, manifest):
+    def __init__(self, document, profile, report, manifest, *, locations=None):
         self.document = document
         self.profile = profile
         self.roles = profile["roles"]
         self.report = report
+        self.locations = locations if locations is not None else SourceLocations()
         self.format = Formatting(document)
         self.style_roles = {
             name.casefold(): key for key, role in self.roles.items()
@@ -155,7 +156,8 @@ class Manuscript:
 
     def paragraph(self, info, role):
         node = info.paragraph._p
-        actual = self.format.paragraph(node)
+        with step("解析实际段落和文字格式", combine=True):
+            actual = self.format.paragraph(node)
         check = self.report.check
         for key, label in PARAGRAPH_FIELDS.items():
             if key in role:
@@ -208,7 +210,8 @@ class Manuscript:
             self.run(info, run, expected, text)
 
     def run(self, info, run, role, text):
-        actual = self.format.run(info.paragraph._p, run, toc=(info.role or "").startswith("toc_"))
+        with step("解析实际段落和文字格式", combine=True):
+            actual = self.format.run(info.paragraph._p, run, toc=(info.role or "").startswith("toc_"))
         expected = dict(role)
         expected["font_hansi"] = role.get("font_latin")
         # 正文的直接加粗可来自 Markdown 的强调，段落样式的粗细仍单独检查。
@@ -232,7 +235,9 @@ class Manuscript:
                               self.roles["equation"]["alignment"])
         expected = self.roles["equation"]["size_pt"]
         for run in p.iter(qn("m:r")):
-            self.report.check(info.where, "原生公式字号（磅）", self.format.run(p, run)["size_pt"], expected, 0.1)
+            with step("解析实际段落和文字格式", combine=True):
+                actual = self.format.run(p, run)["size_pt"]
+            self.report.check(info.where, "原生公式字号（磅）", actual, expected, 0.1)
         if info.text:
             self.report.check(info.where, "公式编号前制表符", bool(p.xpath("w:r/w:tab")), True)
             styled = any(self.style_roles.get((self.format.run_style(run) or "").casefold()) == "equation_number"
@@ -299,7 +304,7 @@ class Manuscript:
             if "source" in part:
                 check(where, "译文著录出处", sources[0], prefix + part["source"])
             if not self.parts and sources[0] == prefix:
-                self.report.content.append(Problem(where, "译文缺少出处", "空白", "填写译文 source"))
+                self.report.add_content(None, "译文缺少出处", "", "在该篇 Markdown 开头的 `---` 块内补 `source: 对应文献的key`，值从 `refs.bib` 取。", context=where)
 
     def _page_story(self, index, name, part, rule, metadata, updated):
         label = "页眉" if name == "header" else "页脚"
@@ -353,12 +358,14 @@ class Manuscript:
         if source_checked is False and (required := self.profile.get("required_chapters")):
             separator = self.profile["numbering"]["label_separator"]
             chapter_roles = {"heading_1"}
+            generated_title = None
             if self.profile["bibliography"].get("numbered"):
                 chapter_roles.add("bibliography_title")
+                generated_title = self.roles["bibliography_title"]["text"]
             titles = [info.text.partition(separator)[2] for info in self.paragraphs if info.role in chapter_roles
                       and info.text.partition(separator)[0].isdigit()]
             for kind, title in chapter_issues(required, titles):
-                self.report.content.append(Problem("正文", kind, title, "、".join(required)))
+                self.report.add_content(None, kind, title, chapter_fix(kind, title, required, generated_title), context="正文")
         if not rules.get("check_content", True):
             return
         abstract = [info for info in self.paragraphs if info.role == division_role(self.profile, "abstract_zh")
@@ -366,8 +373,9 @@ class Manuscript:
         if abstract and "zh_max_chars" in rules:
             count = len(re.findall(r"[\u3400-\u9fff]|[A-Za-z0-9]+", " ".join(info.text for info in abstract)))
             if count > rules["zh_max_chars"]:
-                self.report.content.append(Problem(abstract[0].where, "摘要字数超限", f"{count} 字",
-                                                   f"不超过 {rules['zh_max_chars']} 字"))
+                self.report.add_content(self.locations.abstract, "摘要字数超限", f"{count} 字",
+                                        f"精简 `::: abstract` 块中的重复背景或措辞，将中文摘要缩到 {rules['zh_max_chars']} 字以内。",
+                                        context=abstract[0].where)
         if source_checked:
             return
         for info in self.paragraphs:
@@ -378,8 +386,10 @@ class Manuscript:
                 words = info.text.removeprefix(label).split(separator)
                 count = sum(bool(word.strip()) for word in words)
                 if not rules["keywords_min"] <= count <= rules["keywords_max"]:
-                    self.report.content.append(Problem(info.where, "关键词数量不符", count,
-                                                       f"{rules['keywords_min']}–{rules['keywords_max']} 个"))
+                    block = "keywords" if language == "zh" else "keywords-en"
+                    self.report.add_content(None, "关键词数量不符", f"{count} 个",
+                                            f"增减 `::: {block}` 块的关键词，使其为 {rules['keywords_min']}–{rules['keywords_max']} 个，用 `{separator}` 分隔。",
+                                            context=info.where)
 
     def matter(self, metadata):
         previous = -1

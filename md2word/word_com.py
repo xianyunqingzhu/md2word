@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .fields import clear_update_flags
+from .timing import TIMING_FILE, collect, include_worker, step
 
 
 _TIMEOUT = 120
@@ -73,7 +74,8 @@ def _update_and_export(source, output, pdf, identity):
 
     existing = set(win32process.EnumProcesses())
     try:
-        word = DispatchEx("Word.Application")
+        with step("启动 Word 进程"):
+            word = DispatchEx("Word.Application")
     except com_error as error:
         if error.hresult in (-2147221164, -2147221005):
             return _WORD_UNAVAILABLE
@@ -81,51 +83,67 @@ def _update_and_export(source, output, pdf, identity):
     owned = False
     blank = None
     try:
-        # Word.Application 没有 Hwnd，先用隐藏窗口证明实例和 PID 的对应关系。
-        blank = word.Documents.Add(Visible=False)
-        _, pid = win32process.GetWindowThreadProcessId(blank.ActiveWindow.Hwnd)
-        if not pid or pid in existing or word.Documents.Count != 1:
-            raise OSError("无法取得独立的 Word 实例。")
-        owned = True
-        handle = win32api.OpenProcess(win32con.PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
-        try:
-            created = win32process.GetProcessTimes(handle)["CreationTime"].isoformat()
-        finally:
-            handle.Close()
-        identity.write_text(json.dumps({"pid": pid, "created": created}), encoding="utf-8")
-        blank.Close(SaveChanges=0)
+        with step("确认独立 Word 进程"):
+            # Word.Application 没有 Hwnd，先用隐藏窗口证明实例和 PID 的对应关系。
+            blank = word.Documents.Add(Visible=False)
+            _, pid = win32process.GetWindowThreadProcessId(blank.ActiveWindow.Hwnd)
+            if not pid or pid in existing or word.Documents.Count != 1:
+                raise OSError("无法取得独立的 Word 实例。")
+            owned = True
+            handle = win32api.OpenProcess(win32con.PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            try:
+                created = win32process.GetProcessTimes(handle)["CreationTime"].isoformat()
+            finally:
+                handle.Close()
+            identity.write_text(json.dumps({"pid": pid, "created": created}), encoding="utf-8", newline="\n")
+        with step("关闭探测文档"):
+            blank.Close(SaveChanges=0)
         blank = None
         word.Visible = False
         word.DisplayAlerts = 0
         word.AutomationSecurity = 3
-        document = word.Documents.Open(str(source), ReadOnly=True, AddToRecentFiles=False,
-                                       ConfirmConversions=False, Visible=False)
+        with step("打开 Word 文档"):
+            document = word.Documents.Open(str(source), ReadOnly=True, AddToRecentFiles=False,
+                                           ConfirmConversions=False, Visible=False)
         try:
-            document.Fields.Update()
+            with step("Fields.Update 第 1 轮"):
+                document.Fields.Update()
             tocs = [document.TablesOfContents(i) for i in range(1, document.TablesOfContents.Count + 1)]
-            for toc in tocs:
-                toc.Update()
-            document.Repaginate()
-            document.Fields.Update()
-            # Word 生成条目时会另写直接缩进，重置后按模板的目录样式排版。
-            for toc in tocs:
-                toc.Range.ParagraphFormat.Reset()
-                toc.Range.Font.Reset()
-            document.Repaginate()
-            for toc in tocs:
-                toc.UpdatePageNumbers()
-            _update_page_stories(document)
-            document.SaveAs2(str(output), FileFormat=16, AddToRecentFiles=False)
-            document.ExportAsFixedFormat(str(pdf), ExportFormat=17, OpenAfterExport=False, CreateBookmarks=1)
+            with step("TablesOfContents.Update", detail=f"{len(tocs)} 个目录"):
+                for toc in tocs:
+                    toc.Update()
+            with step("Word 重新分页第 1 轮"):
+                document.Repaginate()
+            with step("Fields.Update 第 2 轮"):
+                document.Fields.Update()
+            with step("重置目录直接格式"):
+                # Word 生成条目时会另写直接缩进，重置后按模板的目录样式排版。
+                for toc in tocs:
+                    toc.Range.ParagraphFormat.Reset()
+                    toc.Range.Font.Reset()
+            with step("Word 重新分页第 2 轮"):
+                document.Repaginate()
+            with step("TablesOfContents.UpdatePageNumbers"):
+                for toc in tocs:
+                    toc.UpdatePageNumbers()
+            with step("Fields.Update 页眉页脚"):
+                _update_page_stories(document)
+            with step("Word 保存 DOCX"):
+                document.SaveAs2(str(output), FileFormat=16, AddToRecentFiles=False)
+            with step("Word 导出 PDF"):
+                document.ExportAsFixedFormat(str(pdf), ExportFormat=17, OpenAfterExport=False, CreateBookmarks=1)
         finally:
-            document.Close(SaveChanges=0)
+            with step("关闭 Word 文档"):
+                document.Close(SaveChanges=0)
     finally:
         try:
             if blank is not None:
-                blank.Close(SaveChanges=0)
+                with step("关闭探测文档"):
+                    blank.Close(SaveChanges=0)
         finally:
             if owned:
-                word.Quit(SaveChanges=0)
+                with step("退出 Word"):
+                    word.Quit(SaveChanges=0)
     return 0
 
 
@@ -189,30 +207,40 @@ def export(source: Path, output: Path, pdf: Path) -> bool:
         with TemporaryDirectory(prefix="md2word-word-", dir=output.parent) as temporary:
             identity = Path(temporary) / "process.json"
             try:
-                result = subprocess.run(
-                    [sys.executable, "-X", "utf8", "-m", "md2word.word_com",
-                     str(source), str(output), str(pdf), str(identity)],
-                    capture_output=True, encoding="utf-8", errors="replace", timeout=_TIMEOUT,
-                    creationflags=subprocess.CREATE_NO_WINDOW,
-                )
+                with step("Word 子进程"):
+                    result = subprocess.run(
+                        [sys.executable, "-X", "utf8", "-m", "md2word.word_com",
+                         str(source), str(output), str(pdf), str(identity)],
+                        capture_output=True, encoding="utf-8", errors="replace", timeout=_TIMEOUT,
+                        creationflags=subprocess.CREATE_NO_WINDOW,
+                    )
+                    include_worker(identity.with_name(TIMING_FILE))
             except subprocess.TimeoutExpired as error:
-                detail = _terminate_owned(identity)
+                with step("超时后回收 Word 进程"):
+                    detail = _terminate_owned(identity)
                 raise OSError(f"Word 后台更新超过 {_TIMEOUT} 秒。{detail}。") from error
             if result.returncode == 0:
-                clear_update_flags(output)
+                with step("清除更新域标记"):
+                    clear_update_flags(output)
                 return True
             if result.returncode != _WORD_UNAVAILABLE:
                 raise OSError(f"Word 后台更新失败。{result.stderr.strip() or result.stdout.strip()}")
     try:
-        _libreoffice_pdf(source, pdf)
+        with step("LibreOffice 回退导出 PDF"):
+            _libreoffice_pdf(source, pdf)
     except subprocess.TimeoutExpired as error:
         raise OSError(f"LibreOffice 导出超过 {_TIMEOUT} 秒。") from error
     return False
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(_update_and_export(*(Path(value) for value in sys.argv[1:])))
-    except Exception as error:
-        print(error, file=sys.stderr)
-        sys.exit(3)
+    args = [Path(value) for value in sys.argv[1:]]
+    with collect("word_com") as timing:
+        try:
+            code = _update_and_export(*args)
+        except Exception as error:
+            print(error, file=sys.stderr)
+            code = 3
+    if len(args) == 4:
+        timing.write(args[-1].with_name(TIMING_FILE))
+    sys.exit(code)

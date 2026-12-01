@@ -7,32 +7,38 @@ description: 把规范 Markdown 文稿生成为符合学校/单位模板的 Word
 
 安装时把 `<md2word目录>` 替换为本仓库的实际路径。
 
-工具项目在 `<md2word目录>`。动笔前先读 `<md2word目录>\docs\markdown写作规范.md`，在目标项目内按该规范维护 Markdown 文稿和素材。
+## 规则（必须遵守）
 
-从当前项目根目录运行以下 PowerShell 命令，按任务选择子命令。`uv --project` 使用工具项目的 Python 环境，相对文件路径从当前项目计算。
+- 流程 A、B、C 只读工具项目的 `docs/markdown写作规范.md`。不读工具源码、其他 docs、模板包文件，不用 git 查历史。
+- 只按下面的步骤操作，不自行设计流程，不探索工具的其他用法。
+- 每步只看命令输出的一行结论。需要修改时，只打开报告的「内容问题」一节。
+- 工具问题或运行出错时，原样转述终端结论和报告路径或报错，然后停止。
 
-```powershell
-$Md2WordProject = '<md2word目录>'
-uv run --project $Md2WordProject md2word templates
-uv run --project $Md2WordProject md2word new '.\论文' --template 华理毕业论文
-uv run --project $Md2WordProject md2word build '.\论文'
-uv run --project $Md2WordProject md2word from-docx '.\原稿.docx' --out '.\转写文稿'
-uv run --project $Md2WordProject md2word sync-sizes '.\论文\build\论文题目.docx' '.\论文' --dry-run
-```
+## 流程 A：从零写
 
-- `new` 和 `from-docx` 接受新目录或空目录。转写后先看 `from-docx报告.md`，核对需人工确认的项目。用其他模板时在 `meta.yaml` 中填写实际包名。
-- 同步图片宽度时换成实际的 DOCX 路径。预览确认后去掉 `--dry-run` 才会写回 Markdown。
-- `build` 的结果在文稿目录下的 `build/`。退出码 `0` 表示通过，`1` 表示有工具问题，`2` 表示仅有内容问题，`3` 表示运行出错。
-- 打开 `build/检查报告.md`。内容问题用已有资料直接修正文稿写法后重建。资料缺失时列明缺项。工具问题把位置、实际值和应为值记录给用户，由 md2word 项目维护。
+1. `md2word new <目录> --template <包名>`。使用新目录或空目录。
+2. 按写作规范填写 `meta.yaml` 和各章 Markdown。
+3. `md2word build <目录>`。
+4. 有内容问题时，按 `build/检查报告.md` 的「怎么改」逐条修改，再回第 3 步。最多修 3 轮。缺资料或仍有问题时，把剩余项告诉用户。
+5. 结论为「通过」时，告诉用户一行结论中的成稿路径，结束。
 
-## 模板包
+## 流程 B：从已有 Word 开始
 
-| 包名 | 用途 |
-| --- | --- |
-| `华理毕业论文` | 本科生毕业论文，含中英文摘要、目录、正文、参考文献和致谢。 |
-| `华理开题报告` | 中文摘要、学生信息和五个固定章节。 |
-| `华理文献翻译` | 多篇独立分节、连续页码和自动著录出处。 |
-| `华理学报` | 单栏投稿稿，含双语题注、全文编号及文后英文信息。 |
+1. `md2word from-docx <docx> --out <目录>`。使用新目录或空目录。
+2. 有内容问题时，按 `from-docx报告.md` 的「怎么改」逐条处理。其余内容只改写法，保留原意。指定了包名就填入 `meta.yaml` 的 `template`。
+3. 同流程 A 的第 3～5 步。
+
+## 流程 C：同步图片大小
+
+1. `md2word sync-sizes <调好大小的docx> <目录> --dry-run`。
+2. 去掉 `--dry-run` 再执行一次，写回宽度。
+3. 同流程 A 的第 3～5 步。
+
+## 命令前缀 / 退出码 / 可用模板
+
+- 命令前缀用 `uv run --project $Md2WordProject md2word`，其中 `$Md2WordProject` 设为 `'<md2word目录>'`。在目标项目根目录执行，使用目标项目的相对路径。
+- `build` 退出码 `0` 通过，`1` 有工具问题，`2` 仅有内容问题，`3` 运行出错。
+- 可用模板 `华理毕业论文`、`华理开题报告`、`华理文献翻译`、`华理学报`。
 
 ## 接入新模板
 

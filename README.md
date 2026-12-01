@@ -4,6 +4,17 @@
 
 实测：一篇 70 页的课程设计报告（7 个实验，50 张图、39 张表、68 个编号公式），从原 Word 稿转回 Markdown、整理、生成到检查，半小时完成，人工验收清单全部通过。
 
+> **作者建议：用低推理强度运行 agent。** 套模板生成 Word 是照流程执行的机械活，高推理强度只会让 agent 多读多想、变慢。支持 `[profiles.<name>]` 的 Codex 可在 `%USERPROFILE%\.codex\config.toml` 中加入：
+>
+> ```toml
+> [profiles.md2word]
+> model_reasoning_effort = "low"
+> ```
+>
+> 如果 `codex --help` 的 `--profile` 显示 `CONFIG_PROFILE_V2`，把 `model_reasoning_effort = "low"` 单独写入 `%USERPROFILE%\.codex\md2word.config.toml`。
+>
+> 写文档时用 `codex --profile md2word` 启动。接入新模板或修改工具时再用默认强度。
+
 ## 为什么不让 Codex 直接改 Word
 
 让 Codex 对着 .docx 改排版，它要逐段读写 Word 的 XML。文档一长，问题就来了：改了这一处，那一处的样式被带乱；每次改的方式不一样，同类段落格式不统一；目录页码、图表编号要靠它手动对；改到后面上下文装不下，只能分段改，越改越乱。最后还得你自己一页一页对照规范检查。
@@ -93,15 +104,17 @@ notepad "$env:USERPROFILE\.codex\skills\md2word\SKILL.md"
 |---|---|
 | `templates` | 列出可用模板包 |
 | `new <目录> --template 华理毕业论文` | 按包新建文稿骨架，例如把包名换成 `华理学报` |
-| `build <目录>` | 生成 `<目录>/build/<题目>.docx`、PDF、页面截图和 `检查报告.md` |
-| `from-docx <docx> --out <目录>` | Word 转回规范 Markdown |
-| `sync-sizes <docx> <目录> [--dry-run]` | 把 Word 中调整过的图片宽度写回 Markdown |
-| `lint <目录>` | 只检查 Markdown 写法 |
+| `build <目录> [--verbose]` | 生成 `<目录>/build/<题目>.docx`、PDF、页面截图和 `检查报告.md` |
+| `from-docx <docx> --out <目录> [--verbose]` | Word 转回规范 Markdown |
+| `sync-sizes <docx> <目录> [--dry-run] [--verbose]` | 把 Word 中调整过的图片宽度写回 Markdown |
+| `lint <目录> [--verbose]` | 只检查 Markdown 写法 |
 | `check <docx> --template <包名> [--crossref <编号记录>]` | 检查 DOCX、已有的配套 PDF 及可选的编号记录 |
 | `convert-doc <doc>` | 用 Word 把 .doc 转成 .docx |
 | `make-reference <模板包目录>` | 按 `profile.yaml` 生成 `reference.docx` |
 
 `build` 的退出码：`0` 全部通过，`1` 有工具问题，`2` 只有内容问题（修 Markdown 即可），`3` 运行出错。
+
+这四个命令默认只打印一行结论。按报告中的「内容问题」逐条修改。`build` 和 `from-docx` 将详细用时写入产物目录的 `耗时.json`。
 
 ### 文稿长什么样
 

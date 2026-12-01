@@ -7,7 +7,9 @@ from docx import Document
 from typer.testing import CliRunner
 
 from md2word import templates
-from md2word.check.lint import lint
+from md2word.check.checker import _crossref_issues
+from md2word.check.lint import SourceLocations, lint
+from md2word.check.report import Report
 from md2word.cli import app
 from md2word.manuscript import bibliography_keys
 from md2word.reference import generate
@@ -131,9 +133,29 @@ def test_lint_checks_missing_and_reordered_chapters(manuscript):
     profile["bibliography"]["numbered"] = True
     chapter = folder / "01-正文.md"
     chapter.write_text("# 研究背景\n", encoding="utf-8")
-    assert [(i.kind, i.detail) for i in lint(folder, profile=profile)] == [("缺少必需章节", "技术路线")]
+    issue, = lint(folder, profile=profile)
+    assert (issue.kind, issue.detail) == ("缺少必需章节", "技术路线")
+    assert "新建 `02-技术路线.md`" in issue.fix
     chapter.write_text("# 技术路线\n\n# 研究背景\n", encoding="utf-8")
     assert [i.kind for i in lint(folder, profile=profile)] == ["章节顺序不符"]
+
+
+def test_crossref_issues_point_to_markdown_definition_and_reference(manuscript):
+    profile, folder, _ = manuscript
+    chapter = folder / "01-正文.md"
+    chapter.write_text("# 方法 {#sec:method}\n\n## 重复定义 {#sec:method}\n\n见[@sec:extra]。\n\n"
+                       "## 附注 {#sec:extra .unnumbered}\n", encoding="utf-8", newline="\n")
+    locations = SourceLocations()
+    assert not lint(folder, profile=profile, locations=locations)
+    report = Report()
+    _crossref_issues(report, [
+        {"kind": "duplicate_label", "label": "sec:method", "chapter": 1},
+        {"kind": "unnumbered_reference", "label": "sec:extra", "chapter": 1},
+    ], locations)
+    duplicate, reference = report.content
+    assert (duplicate.file, duplicate.line) == (chapter.name, 3)
+    assert "{#sec:method-2}" in duplicate.fix and "@sec:method-2" in duplicate.fix
+    assert (reference.file, reference.line) == (chapter.name, 5) and ".unnumbered" in reference.fix
 
 
 def test_subdocuments_have_independent_headers_and_continuous_pages(manuscript):
@@ -152,7 +174,7 @@ def test_subdocuments_have_independent_headers_and_continuous_pages(manuscript):
     )
     roles["heading_1"]["page_break_before"] = False
     document, report = _build(manuscript, expected=2)
-    assert "译文缺少 front matter 字段" in report and "| source |" in report
+    assert "- [ ] 02-译文.md:1 | 译文缺少 front matter 字段（source） |" in report
     assert [section.header.paragraphs[0].text for section in document.sections] == [
         "第一篇（文献翻译）\t", "第二篇（文献翻译）\t",
     ]
